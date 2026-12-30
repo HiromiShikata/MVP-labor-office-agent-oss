@@ -1,0 +1,222 @@
+{
+  "model": "claude-sonnet-5-5",
+  "set": "tuning",
+  "generatedAt": "2026-12-20T15:08:43.600Z",
+  "caseCount": 30,
+  "failureCount": 0,
+  "meanInputTokens": 799.2666666666667,
+  "meanOutputTokens": 175.26666666666668,
+  "costPerCaseUsd": 0.0033512,
+  "cases": [
+    {
+      "id": "qa-01",
+      "inputTokens": 794,
+      "outputTokens": 130,
+      "latency": 2993.089084,
+      "failed": false
+    },
+    {
+      "id": "qa-02",
+      "inputTokens": 812,
+      "outputTokens": 130,
+      "latency": 4298.911005999999,
+      "failed": false
+    },
+    {
+      "id": "qa-03",
+      "inputTokens": 794,
+      "outputTokens": 180,
+      "latency": 2530.862011,
+      "failed": false
+    },
+    {
+      "id": "qa-04",
+      "inputTokens": 792,
+      "outputTokens": 186,
+      "latency": 4498.248232,
+      "failed": false
+    },
+    {
+      "id": "qa-05",
+      "inputTokens": 840,
+      "outputTokens": 192,
+      "latency": 4163.093050000001,
+      "failed": false
+    },
+    {
+      "id": "qa-06",
+      "inputTokens": 778,
+      "outputTokens": 82,
+      "latency": 3845.163267,
+      "failed": false
+    },
+    {
+      "id": "qa-07",
+      "inputTokens": 808,
+      "outputTokens": 607,
+      "latency": 6616.1752430000015,
+      "failed": false
+    },
+    {
+      "id": "qa-08",
+      "inputTokens": 806,
+      "outputTokens": 154,
+      "latency": 3732.184242000003,
+      "failed": false
+    },
+    {
+      "id": "qa-09",
+      "inputTokens": 778,
+      "outputTokens": 106,
+      "latency": 2741.9968230000013,
+      "failed": false
+    },
+    {
+      "id": "qa-10",
+      "inputTokens": 780,
+      "outputTokens": 154,
+      "latency": 3869.7839959999983,
+      "failed": false
+    },
+    {
+      "id": "qa-11",
+      "inputTokens": 802,
+      "outputTokens": 106,
+      "latency": 2536.8156640000016,
+      "failed": false
+    },
+    {
+      "id": "qa-12",
+      "inputTokens": 796,
+      "outputTokens": 154,
+      "latency": 3946.819841999997,
+      "failed": false
+    },
+    {
+      "id": "qa-13",
+      "inputTokens": 774,
+      "outputTokens": 106,
+      "latency": 2613.570789999998,
+      "failed": false
+    },
+    {
+      "id": "qa-14",
+      "inputTokens": 794,
+      "outputTokens": 130,
+      "latency": 3850.431306999999,
+      "failed": false
+    },
+    {
+      "id": "qa-15",
+      "inputTokens": 806,
+      "outputTokens": 130,
+      "latency": 2727.137345000003,
+      "failed": false
+    },
+    {
+      "id": "qa-16",
+      "inputTokens": 796,
+      "outputTokens": 64,
+      "latency": 4121.750669000001,
+      "failed": false
+    },
+    {
+      "id": "qa-17",
+      "inputTokens": 796,
+      "outputTokens": 64,
+      "latency": 2463.377923,
+      "failed": false
+    },
+    {
+      "id": "qa-18",
+      "inputTokens": 784,
+      "outputTokens": 112,
+      "latency": 2605.1127169999963,
+      "failed": false
+    },
+    {
+      "id": "qa-19",
+      "inputTokens": 810,
+      "outputTokens": 64,
+      "latency": 4053.131445999992,
+      "failed": false
+    },
+    {
+      "id": "qa-20",
+      "inputTokens": 810,
+      "outputTokens": 274,
+      "latency": 2901.439329999994,
+      "failed": false
+    },
+    {
+      "id": "qa-21",
+      "inputTokens": 800,
+      "outputTokens": 134,
+      "latency": 2607.872994000005,
+      "failed": false
+    },
+    {
+      "id": "qa-22",
+      "inputTokens": 772,
+      "outputTokens": 154,
+      "latency": 4302.377991000001,
+      "failed": false
+    },
+    {
+      "id": "qa-23",
+      "inputTokens": 788,
+      "outputTokens": 232,
+      "latency": 4358.198812999995,
+      "failed": false
+    },
+    {
+      "id": "qa-24",
+      "inputTokens": 786,
+      "outputTokens": 62,
+      "latency": 1672.1551959999924,
+      "failed": false
+    },
+    {
+      "id": "qa-25",
+      "inputTokens": 794,
+      "outputTokens": 103,
+      "latency": 3923.026186000003,
+      "failed": false
+    },
+    {
+      "id": "qa-26",
+      "inputTokens": 822,
+      "outputTokens": 473,
+      "latency": 6350.364281000002,
+      "failed": false
+    },
+    {
+      "id": "qa-27",
+      "inputTokens": 820,
+      "outputTokens": 202,
+      "latency": 3230.0002160000004,
+      "failed": false
+    },
+    {
+      "id": "qa-28",
+      "inputTokens": 808,
+      "outputTokens": 283,
+      "latency": 3842.4027149999893,
+      "failed": false
+    },
+    {
+      "id": "qa-29",
+      "inputTokens": 818,
+      "outputTokens": 273,
+      "latency": 5465.12913999999,
+      "failed": false
+    },
+    {
+      "id": "qa-30",
+      "inputTokens": 820,
+      "outputTokens": 217,
+      "latency": 4556.058045999991,
+      "failed": false
+    }
+  ]
+}

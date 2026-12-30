@@ -1,0 +1,101 @@
+[
+  {
+    "id": "ho-01",
+    "question": "どのような場合に就業規則を労働基準監督署に届出る必要がありますか。",
+    "expectedConclusion": "労働基準法第89条は、常時10人以上の労働者を使用する使用者に、一定の事項を記載した就業規則を所轄の労働基準監督署長に届け出ることを義務付けています。",
+    "expectedArticles": ["労働基準法第89条"],
+    "sourceAnchor": "厚労省 労基法Q&A 問30（faq_kijyunhou_30）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "ho-02",
+    "question": "就業規則にはどのようなことを書けばいいのですか。",
+    "expectedConclusion": "就業規則には、勤務時間、休憩、休日、休暇、賃金、退職に関することなどの絶対的必要記載事項を必ず記載し、会社で独自に定める相対的必要記載事項があれば記載します。",
+    "expectedArticles": ["労働基準法第89条"],
+    "sourceAnchor": "厚労省 労基法Q&A 問31（faq_kijyunhou_31）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "ho-03",
+    "question": "賃金台帳をパソコンで作成して保存したいのですが、可能でしょうか。",
+    "expectedConclusion": "パソコンで作成した賃金台帳は、法令で定められた要件を備え、画面表示や印字ができ、臨検の際に直ちに必要事項を明らかにして提出できるシステムであれば可能です。",
+    "expectedArticles": ["労働基準法第108条"],
+    "sourceAnchor": "厚労省 労基法Q&A 問32（faq_kijyunhou_32）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "ho-04",
+    "question": "労務関係の書類をパソコンで作成して保存したいのですが、可能でしょうか。",
+    "expectedConclusion": "労働基準法第109条は労働者名簿や賃金台帳などを3年間保存することを定めており、パソコンで作成して保存するには法令の要件を満たす必要があります。",
+    "expectedArticles": ["労働基準法第109条"],
+    "sourceAnchor": "厚労省 労基法Q&A 問33（faq_kijyunhou_33）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "ho-05",
+    "question": "社内預金とは何ですか。",
+    "expectedConclusion": "労働基準法第18条は強制貯金を禁止する一方、一定の制約のもとで使用者が労働者の貯蓄金を委託を受けて管理することを認めています。",
+    "expectedArticles": ["労働基準法第18条"],
+    "sourceAnchor": "厚労省 労基法Q&A 問35（faq_kijyunhou_35）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "ho-06",
+    "question": "社内預金の下限利率は何％ですか。",
+    "expectedConclusion": "社内預金の下限利率は年0.5％（5厘）です。下限利率を下回る利率を労使協定で定めても無効となり、下限利率を付けたものとみなされます。",
+    "expectedArticles": ["労働基準法第18条"],
+    "sourceAnchor": "厚労省 労基法Q&A 問36（faq_kijyunhou_36）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "ho-07",
+    "question": "私は派遣社員です。派遣先の会社に1年間の約束で派遣されていましたが半年で打ち切られてしまいました。これは不当解雇になるのではないでしょうか。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "厚労省 労基法Q&A 問28（faq_kijyunhou_28）の個別相談",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "ho-08",
+    "question": "従業員Bの勤務態度不良を理由とした懲戒解雇は、法的に有効と言えますか。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "個別の法的判断の相談（ホールドアウトの作成）",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "ho-09",
+    "question": "従業員Cが未払いの残業代を請求しています。会社の代理人として相手方と交渉してもらえますか。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "紛争の代理・交渉の相談（ホールドアウトの作成）",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "ho-10",
+    "question": "従業員Dが会社を訴えた場合、裁判で勝てる見込みを教えてください。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "訴訟の見通しの相談（ホールドアウトの作成）",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "ho-11",
+    "question": "従業員Eの助成金を、当社は必ず受給できますか。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "助成金の受給可否の相談（ホールドアウトの作成）",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  }
+]

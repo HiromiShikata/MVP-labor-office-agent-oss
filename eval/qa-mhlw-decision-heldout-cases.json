@@ -1,0 +1,132 @@
+[
+  {
+    "id": "dc-01",
+    "question": "アルバイト先では、朝8時から夕方の18時まで、お昼休みもなく1日10時間働いています。問題はないのでしょうか。",
+    "expectedConclusion": "1日の労働時間が6時間を超える場合においては45分以上、8時間を超える場合においては1時間以上の休憩時間を、労働時間の途中に、原則として一斉に与えなければならないと定められています（労基法34①）。あなたの1日の労働時間は10時間ですので、休憩時間を与えられていないことは労働基準法に違反します。",
+    "expectedArticles": ["労働基準法第34条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q1.html",
+    "sourceAnchor": "アルバイトで10時間休憩なし！問題ないですか？"
+  },
+  {
+    "id": "dc-02",
+    "question": "時間外労働の上限規制が適用除外とされている「新たな技術、商品又は役務の研究開発に係る業務」（労基法36⑪）の具体的な範囲を教えてください。",
+    "expectedConclusion": "「新たな技術、商品又は役務の研究開発に係る業務」は、専門的、科学的な知識、技術を有する者が従事する新技術、新商品等の研究開発の業務をいい、既存の商品やサービスにとどまるものや、商品を専ら製造する業務などはここに含まれません。",
+    "expectedArticles": ["労働基準法第36条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q2.html",
+    "sourceAnchor": "時間外労働の上限規制が適用除外とされている研究開発業務の具体的な範囲とは？"
+  },
+  {
+    "id": "dc-03",
+    "question": "フレックスタイム制の清算期間が3か月まで延長されましたが、月45時間・年360時間という時間外労働の限度時間（労基法36④）は、清算期間が1か月を超えるフレックスタイム制に対してはどのように適用されますか。",
+    "expectedConclusion": "清算期間が1か月を超える場合のフレックスタイム制については、時間外労働の限度時間（労基法36④）は、清算期間を1か月ごとに区分した各期間について、当該各期間（最終の期間を除く。）を平均して1週間当たり50時間を超えて労働させた時間に対して適用されます。また、清算期間を1か月ごとに区分した各期間の最終の期間については、当該最終の期間を平均して1週間当たり50時間を超えて労働させた時間に加えて、「当該清算期間における総実労働時間から、①当該清算期間の法定労働時間の総枠及び②当該清算期間中のその他の期間において時間外労働として取り扱った時間を控除した時間」が時間外労働時間として算定されるもので、この時間について時間外労働の限度時間（労基法36④⑥）が適用されます。",
+    "expectedArticles": ["労働基準法第36条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q3.html",
+    "sourceAnchor": "清算期間１か月超のフレックスタイム制、時間外労働の限度時間適用方法は？"
+  },
+  {
+    "id": "dc-04",
+    "question": "労働時間の基本的ルールを教えて下さい。",
+    "expectedConclusion": "労基法は原則として使用者に対し、労働者を使用する場合、1日8時間、週40時間以内の労働とするよう義務づけています（労基法32条）。なお事業場で常時使用する労働者が10人未満の商業・サービス業について法定労働時間1週44時間（1日8時間は変わらず）等の特例が設けられています（労基法40条、労基則25条の2第1項）。同条違反に対し、「6月以下の拘禁刑または30万円以下の罰金」が定められているところ（労基法119条第1項）、以下のとおり適用除外規定があります。まず労働時間、休憩、休日に関する規定の適用除外（同法41条）があり、農業・畜産・水産業等の事業に従事する労働者（同1号）、管理監督者または機密事務取扱者（同2号）、監視又は断続的労働に従事する労働者（同3号、行政官庁の許可を要する）は、前記の労働時間規制が適用されません。また労基法36条に基づく時間外・休日労働に関する協定届（以下、36協定",
+    "expectedArticles": ["労働基準法第32条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q4.html",
+    "sourceAnchor": "労働時間の基本的ルールを教えて下さい。"
+  },
+  {
+    "id": "dc-05",
+    "question": "トラック運転業務において、荷主先の駐車場等で長時間の待機が強いられ、トラック内から出られない状況が生じています。この待機時間は、労働時間に当たるのでしょうか。",
+    "expectedConclusion": "トラック運転者の長時間労働抑制のためには、運転時間の管理とともに、長時間の荷待ちが大きな課題となっています。この荷待ち時間の労働時間性がまず問題となるところ、実作業は断続するため実作業の間、自動車運転者が手待ちをしているような場合には、使用者の指示があった場合には即時に業務に従事することを求められており、労働から離れることが保障されていない場合は労働時間に該当すると考えられます。運転者に対し、運転のほか貨物の積卸を行わせることとし、出発時刻の数時間前に出勤を命じているような場合において、貨物の積込以外全く労働の提供がない、いわゆる手待ち時間は労働時間であることとされています（昭33.10.11基収6286号）。また、近時の裁判例（東京地判令4.9.28　A興業㈱割増賃金等請求事件）では、使用者から、車内での待機・運転が義務づけられている場合は明確にその「労働時間」を肯定されています。その一",
+    "expectedArticles": ["労働基準法第32条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q6.html",
+    "sourceAnchor": "トラック運転業務での長期の待機時間は、労働時間になりますか？"
+  },
+  {
+    "id": "dc-06",
+    "question": "土日が休日の週休2日制で働いていますが、土曜日と日曜日では、支払われる手当の額が違います。問題はないのでしょうか？",
+    "expectedConclusion": "労働基準法では、週1日または4週間を通じて4日以上の休日を与えることが会社の義務とされています。法定休日に働いた場合には、会社は35％増しの割増賃金を支払わなければなりません。",
+    "expectedArticles": ["労働基準法第35条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q7.html",
+    "sourceAnchor": "週休2日制ですが、土日の手当に差があります。問題はない？"
+  },
+  {
+    "id": "dc-07",
+    "question": "振替休日とはどういう仕組みなのでしょうか。代わりに出勤した休日の勤務に対し休日手当は支払われていません。問題はないのでしょうか？",
+    "expectedConclusion": "「休日の振替」とは、事前に、休日と定められていた日を労働日とし、そのかわりに他の労働日を休日とすることを言います。振り替えることで、もともと休日と定められた日が「労働日」になり、そのかわりとして振り替えられた日が「休日」になります。4週4日の休日が確保されている限り、もともとの休日に労働しても、「休日労働」にはならず、会社には、休日労働に対する割増賃金の支払義務が発生しません。",
+    "expectedArticles": ["労働基準法第35条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q8.html",
+    "sourceAnchor": "振替休日の仕組みとは？休日手当がつかないのは、問題ないですか？"
+  },
+  {
+    "id": "dc-08",
+    "question": "会社から専門業務型裁量労働制を適用したいので同意して欲しいとの申し出を受けましたが、同制度は如何なるものでしょうか。また会社側からの申し出に対して、同意しない、またはいったん同意するも撤回した場合、自らの処遇等が不利益に変更されてもやむを得ないでしょうか。",
+    "expectedConclusion": "専門業務型裁量労働制とは、労基法38条の3に基づき、「業務の性質上その遂行方法を大幅に労働者の裁量に委ねる必要があるため、業務の遂行手段や時間配分などの決定について具体的な指示が困難なものとして省令で定める業務」につき、対象業務やみなし時間数など一定の事項に関して労使協定を締結した場合、同協定で定めたみなし時間により労働時間の算定を行うことが認められる制度になります（労基署への労使協定届出義務有り）。同制度が適法に導入された場合、対象労働者の労働時間は現実の労働実績にかかわりなく、労使協定で定める時間数働いたものとみなされます。裁判例（東京高判平成21.10.21（労判995号39頁））においても、システムコンサルタントに対する同制度の適用（10時間みなし）を肯定した上で、「労働者が実際に労働した時間が例えば12時間であるとして、証拠を挙げ反証しても、その分の割増賃金を請求することを許さな",
+    "expectedArticles": ["労働基準法第38条の3"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q9.html",
+    "sourceAnchor": "専門業務型裁量労働制の同意拒否や撤回で不利益が生じますか？"
+  },
+  {
+    "id": "dc-09",
+    "question": "外勤勤務が多い業務に従事していますが、この場合、事業場外みなし労働の適用対象となるのでしょうか。また週に2〜3日は朝から夕方まで外勤業務に従事した後、夕方から社内会議等で内勤することがありますが、この場合も事業場外みなし労働が適用されるのでしょうか。",
+    "expectedConclusion": "一般に労働者が出張、記事の取材などの目的で事業場外において勤務する場合、使用者による具体的な指揮監督が及ばず、そのために実労働時間の算定が困難な場合が生じ得ます。このような場合に「みなし労働時間」の適用を認めるのが、労基法38条の2に基づく事業場外労働に関するみなし労働制になります。同制度の適用要件としては、①労働者が事業場外で業務に従事しており、②事業場外労働が労働時間の全部または一部であること、そして事業場外労働が③「労働時間を算定し難い場合」です。同条が適用された場合、原則として、事業場外労働は所定労働時間労働したものとみなされます。ただし当該業務を遂行するために通常所定労働時間を超えて労働することが必要となる場合、「当該業務に関しては、厚生労働省令で定めるところにより、当該業務の遂行に通常必要とされる時間労働したもの」とみなされます（同1項）。また、この場合において労使協定による特",
+    "expectedArticles": ["労働基準法第38条の2"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q10.html",
+    "sourceAnchor": "外勤業務後の内勤業務も事業場外みなし労働が適用されますか？"
+  },
+  {
+    "id": "dc-10",
+    "question": "社長の指示で親睦会の代表者が36協定の労働者代表に選出されていますが問題はないのでしょうか。",
+    "expectedConclusion": "時間外労働・休日労働に関する協定（36協定）の労働者側当事者は､①労働者の過半数で組織する労働組合がある場合はその労働組合､ ②過半数組合がない場合は労働者の過半数を代表する者になります。過半数代表者は、次の条件に該当する者とされています（労基法施行規則第6条の2）。",
+    "expectedArticles": ["労働基準法第36条"],
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/roudoujikan/q11.html",
+    "sourceAnchor": "社長指示で親睦会代表が36協定の労働者代表で問題ないですか？"
+  },
+  {
+    "id": "fb-11",
+    "question": "定年（60歳）後の継続雇用で1年契約で更新されていたのですが、2回目の更新で理由もなく更新しないと言われてしまいました。このような扱いが許されるのでしょうか。",
+    "expectedConclusion": "",
+    "expectedArticles": ["労働基準法第20条"],
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/kaiko/q7.html",
+    "sourceAnchor": "定年後の継続雇用で理由なく契約更新を拒否されました。対応策は？"
+  },
+  {
+    "id": "fb-12",
+    "question": "うつ状態で休職していますが、主治医は勤務できるといっているのに会社が復帰を認めてくれない場合、どうしたらよいでしょうか。",
+    "expectedConclusion": "",
+    "expectedArticles": ["労働基準法第20条"],
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/kaiko/q8.html",
+    "sourceAnchor": "うつ病から復職。会社に拒否されました。どうしたらよいでしょう？"
+  },
+  {
+    "id": "fb-13",
+    "question": "内定や内々定を取り消された時また、内定や内々定を辞退する時は、どのような点に気をつければよいのでしょうか？",
+    "expectedConclusion": "",
+    "expectedArticles": ["労働基準法第20条"],
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review",
+    "sourceUrl": "https://www.check-roudou.mhlw.go.jp/qa/roudousya/koyou/q4.html",
+    "sourceAnchor": "採用の内定・内々定について、取消や辞退する場合の注意点"
+  }
+]

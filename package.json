@@ -1,0 +1,29 @@
+{
+  "name": "labor-office-agent-mvp",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "lint": "biome check src scripts eval db biome.json package.json tsconfig.json vitest.config.ts && biome check --formatter-enabled=false README.md",
+    "typecheck": "tsc --noEmit",
+    "prepare": "git config core.hooksPath .githooks || true",
+    "seed:demo": "tsx scripts/seed-demo.ts",
+    "seed:demo:production": "tsx scripts/seed-demo.ts --target=production",
+    "eval:models": "tsx scripts/run-model-eval.ts",
+    "eval:retrieval": "tsx scripts/run-retrieval-eval.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.23.0",
+    "hono": "5.0.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@cloudflare/workers-types": "5.20261217.1",
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "vitest": "5.1.2",
+    "wrangler": "4.176.0"
+  }
+}

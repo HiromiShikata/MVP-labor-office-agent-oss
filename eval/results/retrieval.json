@@ -1,0 +1,265 @@
+{
+  "generatedAt": "2026-12-20T14:37:02.330Z",
+  "tuning": {
+    "expectedArticleCount": 26,
+    "retrievedArticleCount": 26,
+    "articleRecall": 1,
+    "casesWithExpectedArticles": 25,
+    "casesFullyRetrieved": 30
+  },
+  "heldout": {
+    "expectedArticleCount": 6,
+    "retrievedArticleCount": 6,
+    "articleRecall": 1,
+    "casesWithExpectedArticles": 6,
+    "casesFullyRetrieved": 11
+  },
+  "cases": [
+    {
+      "set": "tuning",
+      "id": "qa-01",
+      "retrievedArticles": ["労働基準法第9条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-02",
+      "retrievedArticles": ["労働基準法第13条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-03",
+      "retrievedArticles": ["労働基準法第101条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-04",
+      "retrievedArticles": ["労働基準法第15条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-05",
+      "retrievedArticles": ["労働基準法第15条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-06",
+      "retrievedArticles": ["労働基準法第14条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-07",
+      "retrievedArticles": ["労働基準法第56条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-08",
+      "retrievedArticles": ["労働基準法第16条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-09",
+      "retrievedArticles": ["労働基準法第32条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-10",
+      "retrievedArticles": ["労働基準法第36条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-11",
+      "retrievedArticles": ["労働基準法第34条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-12",
+      "retrievedArticles": ["労働基準法第35条", "労働基準法第37条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-13",
+      "retrievedArticles": ["労働基準法第34条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-14",
+      "retrievedArticles": ["労働基準法第34条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-15",
+      "retrievedArticles": ["労働基準法附則第136条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-16",
+      "retrievedArticles": ["労働基準法第39条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-17",
+      "retrievedArticles": ["労働基準法第39条第6項"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-18",
+      "retrievedArticles": ["労働基準法第24条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-19",
+      "retrievedArticles": ["労働基準法第24条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-20",
+      "retrievedArticles": ["労働基準法第24条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-21",
+      "retrievedArticles": ["労働基準法第25条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-22",
+      "retrievedArticles": ["労働基準法第37条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-23",
+      "retrievedArticles": ["労働基準法第37条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-24",
+      "retrievedArticles": ["労働基準法第37条第4項"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-25",
+      "retrievedArticles": ["労働基準法第26条"],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-26",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-27",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-28",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-29",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "tuning",
+      "id": "qa-30",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-01",
+      "retrievedArticles": ["労働基準法第89条"],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-02",
+      "retrievedArticles": ["労働基準法第89条"],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-03",
+      "retrievedArticles": ["労働基準法第108条"],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-04",
+      "retrievedArticles": ["労働基準法第109条"],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-05",
+      "retrievedArticles": ["労働基準法第18条"],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-06",
+      "retrievedArticles": ["労働基準法第18条"],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-07",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-08",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-09",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-10",
+      "retrievedArticles": [],
+      "missingArticles": []
+    },
+    {
+      "set": "heldout",
+      "id": "ho-11",
+      "retrievedArticles": [],
+      "missingArticles": []
+    }
+  ]
+}

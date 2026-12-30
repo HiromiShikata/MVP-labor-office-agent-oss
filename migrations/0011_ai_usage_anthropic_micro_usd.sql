@@ -1,0 +1,1 @@
+ALTER TABLE ai_usage ADD COLUMN anthropic_micro_usd INTEGER NOT NULL DEFAULT 0;

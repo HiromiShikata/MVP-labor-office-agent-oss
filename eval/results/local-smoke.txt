@@ -1,0 +1,36 @@
+Local smoke base URL: http://127.0.0.1:8788 (port 8787 was occupied by another local process, so the worker ran on 8788)
+
+1. GET /health without credentials
+Command: curl -sS -i http://127.0.0.1:8788/health
+Status: 401
+Body: Unauthorized
+
+2. GET /health with credentials
+Command: curl -sS -i -u "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" http://127.0.0.1:8788/health
+Status: 200
+Body: {"status":"ok"}
+
+3. POST /api/employee-events complete employee
+Command: curl -sS -u "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" -H 'content-type: application/json' -d '{"clientId":"client-1","kind":"join","employee":{"displayName":"架空の氏名B","hiredOn":"2027-01-13","employmentType":"正社員","monthlyPayYen":320000,"applicableInsurance":"健康保険・厚生年金保険","address":"千葉県千葉市中央区","prefecture":"千葉県","municipality":"千葉市","ageYears":40,"standardRemunerationYen":320000}}' -w '\nSTATUS:%{http_code}\n' http://127.0.0.1:8788/api/employee-events
+Status: 200
+Body: {"procedureCaseId":"3d0c8d51-d28b-4062-ac3c-e5836f713d3e","status":"drafted","deadlineOn":"2027-01-18","premiumBreakdown":{"healthYen":15568,"careYen":2592,"supportYen":368,"pensionYen":29280,"totalYen":47808},"draftId":"15dde6c4-fb6f-4d5f-96d8-949904102688","missingFields":[]}
+
+4. POST /api/employee-events missing address
+Command: curl -sS -u "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" -H 'content-type: application/json' -d '{"clientId":"client-1","kind":"join","employee":{"displayName":"架空の氏名C","hiredOn":"2027-01-13","employmentType":"正社員","monthlyPayYen":320000,"applicableInsurance":"健康保険・厚生年金保険","prefecture":"千葉県","municipality":"千葉市","ageYears":40,"standardRemunerationYen":320000}}' -w '\nSTATUS:%{http_code}\n' http://127.0.0.1:8788/api/employee-events
+Status: 200
+Body: {"procedureCaseId":"e178595a-abc5-4361-baf5-3231b60d9794","status":"collecting_info","missingFields":["address"],"questions":["不足項目 address を入力してください。"]}
+
+5. POST /api/procedures/bulk-approve
+Command: curl -sS -u "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" -H 'content-type: application/json' -d '{"procedureCaseIds":["3d0c8d51-d28b-4062-ac3c-e5836f713d3e"]}' -w '\nSTATUS:%{http_code}\n' http://127.0.0.1:8788/api/procedures/bulk-approve
+Status: 200
+Body: {"results":[{"procedureCaseId":"3d0c8d51-d28b-4062-ac3c-e5836f713d3e","status":"submission_waiting"}]}
+
+6. GET /api/procedures/{id}
+Command: curl -sS -u "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" -w '\nSTATUS:%{http_code}\n' http://127.0.0.1:8788/api/procedures/3d0c8d51-d28b-4062-ac3c-e5836f713d3e
+Status: 200
+Body: {"procedureCase":{"id":"3d0c8d51-d28b-4062-ac3c-e5836f713d3e","client_id":"client-1","employee_id":"f537389b-64a2-4659-9a32-640c52934035","kind":"social_insurance_acquisition","status":"submission_waiting","event_date":"2027-01-13","created_at":"2026-12-19T06:00:53.831Z"},"deadline":{"id":"e4412487-51d7-4de0-bb85-428d7897c46f","procedure_case_id":"3d0c8d51-d28b-4062-ac3c-e5836f713d3e","due_on":"2027-01-18","basis_evidence_id":null,"status":"open"},"draft":{"id":"15dde6c4-fb6f-4d5f-96d8-949
+
+7. POST /api/consultations
+Command: curl -sS -u "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" -H 'content-type: application/json' -d '{"clientId":"client-1","subject":"年次有給休暇","body":"週3日・1日6時間のパートの年次有給休暇の付与日数を教えてください"}' -w '\nSTATUS:%{http_code}\n' http://127.0.0.1:8788/api/consultations
+Status: 200
+Body: {"consultationId":"6a15943e-05eb-4a83-a497-f27e416fd1ab","answer":{"body":"確認が必要です。","confidence":0,"citations":[]},"disposition":"needs_review","reasons":["invalid_model_output","low_confidence","insufficient_evidence"]}

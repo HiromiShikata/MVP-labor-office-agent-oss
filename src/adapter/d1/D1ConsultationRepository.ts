@@ -1,0 +1,170 @@
+import type { ConsultationRepository } from "../../domain/usecase/adapter-interface/repository/consultation-repository";
+import type { EvidenceRepository } from "../../domain/usecase/adapter-interface/repository/evidence-repository";
+import type { UsageBudgetRepository } from "../../domain/usecase/adapter-interface/repository/usage-budget-repository";
+import { buildEvidenceArticleLookup } from "./evidence-article-query";
+import { buildEvidenceMatchQuery, EVIDENCE_FTS_SQL } from "./evidence-fts-query";
+export class D1ConsultationRepository implements ConsultationRepository, EvidenceRepository, UsageBudgetRepository {
+  constructor(private readonly db: D1Database) {}
+  async findEvidence(query: string) {
+    return (await this.db.prepare(EVIDENCE_FTS_SQL).bind(query).all<EvidenceDatabaseRecord>()).results.map(mapEvidence);
+  }
+  async search(query: string) {
+    const matchQuery = buildEvidenceMatchQuery(query);
+    return matchQuery === null ? [] : this.findEvidence(matchQuery);
+  }
+  async findEvidenceByArticles(articles: Parameters<NonNullable<EvidenceRepository["findEvidenceByArticles"]>>[0]) {
+    const lookup = buildEvidenceArticleLookup(articles);
+    return lookup === null
+      ? []
+      : (
+          await this.db
+            .prepare(lookup.sql)
+            .bind(...lookup.params)
+            .all<EvidenceDatabaseRecord>()
+        ).results.map(mapEvidence);
+  }
+  async findByIds(ids: string[]) {
+    if (!ids.length) return (await this.findEvidence("")).map((row) => ({ id: row.id, title: row.title, locator: row.locator, sourceUrl: row.sourceUrl }));
+    return (
+      await this.db
+        .prepare(`SELECT id,title,locator,source_url FROM evidence WHERE id IN (${ids.map(() => "?").join(",")})`)
+        .bind(...ids)
+        .all<EvidenceDatabaseRecord>()
+    ).results.map((row) => ({ id: row.id, title: row.title, locator: row.locator, sourceUrl: row.source_url }));
+  }
+  async findUsedNeurons(day: string) {
+    return (await this.db.prepare("SELECT neurons FROM ai_usage WHERE day=?").bind(day).first<{ neurons: number }>())?.neurons ?? 0;
+  }
+  async recordUsedNeurons(day: string, neurons: number) {
+    await this.db
+      .prepare("INSERT INTO ai_usage(day,neurons) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET neurons=neurons+excluded.neurons")
+      .bind(day, neurons)
+      .run();
+  }
+  async reserveNeurons(day: string, neurons: number, limit: number) {
+    await this.db.prepare("INSERT OR IGNORE INTO ai_usage(day,neurons) VALUES(?,0)").bind(day).run();
+    const result = await this.db.prepare("UPDATE ai_usage SET neurons=neurons+? WHERE day=? AND neurons+? <= ?").bind(neurons, day, neurons, limit).run();
+    return result.meta.changes === 1;
+  }
+  async findUsedAnthropicMicroUsd(day: string) {
+    return (
+      (await this.db.prepare("SELECT anthropic_micro_usd FROM ai_usage WHERE day=?").bind(day).first<{ anthropic_micro_usd: number }>())?.anthropic_micro_usd ??
+      0
+    );
+  }
+  async recordUsedAnthropicMicroUsd(day: string, microUsd: number) {
+    await this.db
+      .prepare(
+        "INSERT INTO ai_usage(day,neurons,anthropic_micro_usd) VALUES(?,?,?) ON CONFLICT(day) DO UPDATE SET anthropic_micro_usd=anthropic_micro_usd+excluded.anthropic_micro_usd",
+      )
+      .bind(day, 0, microUsd)
+      .run();
+  }
+  async findUsage(day: string) {
+    return this.findUsedNeurons(day);
+  }
+  async recordUsage(day: string, neurons: number) {
+    return this.recordUsedNeurons(day, neurons);
+  }
+  async create(record: Parameters<ConsultationRepository["create"]>[0]) {
+    await this.db
+      .prepare("INSERT INTO consultations(id,client_id,subject,status,created_at,updated_at,disposition,reasons_json) VALUES(?,?,?,?,?,?,?,?)")
+      .bind(record.id, record.clientId, record.subject, record.status, record.createdAt, record.updatedAt, record.disposition, JSON.stringify(record.reasons))
+      .run();
+  }
+  async createMessage(record: Parameters<ConsultationRepository["createMessage"]>[0]) {
+    await this.db
+      .prepare("INSERT INTO consultation_messages(id,consultation_id,sender_role,body,created_at) VALUES(?,?,?,?,?)")
+      .bind(record.id, record.consultationId, "client", record.body, record.createdAt)
+      .run();
+  }
+  async createAnswer(record: Parameters<ConsultationRepository["createAnswer"]>[0]) {
+    await this.db
+      .prepare("INSERT INTO answers(id,consultation_id,body,confidence,disposition,approved_by,created_at) VALUES(?,?,?,?,?,?,?)")
+      .bind(record.id, record.consultationId, record.body, record.confidence, record.disposition, null, record.createdAt)
+      .run();
+  }
+  async createAgentRun(record: Parameters<ConsultationRepository["createAgentRun"]>[0]) {
+    await this.db
+      .prepare("INSERT INTO agent_runs(id,consultation_id,task,model,input_hash,evidence_ids_json,confidence,decision,created_at) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind(
+        record.id,
+        record.consultationId,
+        "consultation",
+        record.model,
+        "",
+        JSON.stringify(record.evidenceIds),
+        record.confidence,
+        record.decision,
+        record.createdAt,
+      )
+      .run();
+  }
+  async list(clientId: string | null, status: string | null) {
+    const result = await this.db
+      .prepare(
+        `SELECT id,client_id,subject,status,created_at,updated_at,disposition,reasons_json FROM consultations${clientId || status ? ` WHERE ${[clientId ? "client_id=?" : "", status ? "status=?" : ""].filter(Boolean).join(" AND ")}` : ""}`,
+      )
+      .bind(...[clientId, status].filter((value): value is string => Boolean(value)))
+      .all<ConsultationDatabaseRecord>();
+    return result.results.map(mapConsultation);
+  }
+  async find(id: string) {
+    const row = await this.db
+      .prepare("SELECT id,client_id,subject,status,created_at,updated_at,disposition,reasons_json FROM consultations WHERE id=?")
+      .bind(id)
+      .first<ConsultationDatabaseRecord>();
+    return row ? mapConsultation(row) : null;
+  }
+  async findAnswer(id: string) {
+    const row = await this.db
+      .prepare("SELECT body,confidence,disposition,approved_by FROM answers WHERE consultation_id=?")
+      .bind(id)
+      .first<{ body: string; confidence: number; disposition: string; approved_by: string | null }>();
+    return row ? { body: row.body, confidence: row.confidence, disposition: row.disposition, approvedBy: row.approved_by } : null;
+  }
+  async findAgentEvidenceIds(id: string) {
+    const row = await this.db
+      .prepare("SELECT evidence_ids_json FROM agent_runs WHERE consultation_id=? ORDER BY created_at DESC LIMIT 1")
+      .bind(id)
+      .first<{ evidence_ids_json: string }>();
+    return row?.evidence_ids_json ? (JSON.parse(row.evidence_ids_json) as string[]) : [];
+  }
+  async findEvidenceByIds(ids: string[]) {
+    return this.findByIds(ids);
+  }
+  async approve(id: string, timestamp: string) {
+    await this.db.batch([
+      this.db.prepare("UPDATE answers SET approved_by='office' WHERE consultation_id=?").bind(id),
+      this.db.prepare("UPDATE consultations SET status='replied',updated_at=? WHERE id=?").bind(timestamp, id),
+    ]);
+  }
+  async requestReview(id: string, timestamp: string) {
+    await this.db
+      .prepare("UPDATE consultations SET status='review_requested',review_requested_at=?,updated_at=? WHERE id=?")
+      .bind(timestamp, timestamp, id)
+      .run();
+  }
+}
+type EvidenceDatabaseRecord = { id: string; title: string; locator: string | null; source_url: string; body: string };
+type ConsultationDatabaseRecord = {
+  id: string;
+  client_id: string;
+  subject: string;
+  status: string;
+  created_at: string;
+  updated_at?: string;
+  disposition?: string;
+  reasons_json?: string;
+};
+const mapEvidence = (row: EvidenceDatabaseRecord) => ({ id: row.id, title: row.title, locator: row.locator, sourceUrl: row.source_url, body: row.body });
+const mapConsultation = (row: ConsultationDatabaseRecord) => ({
+  id: row.id,
+  clientId: row.client_id,
+  subject: row.subject,
+  status: row.status,
+  createdAt: row.created_at,
+  updatedAt: row.updated_at,
+  disposition: row.disposition,
+  reasons: row.reasons_json ? (JSON.parse(row.reasons_json) as string[]) : [],
+});

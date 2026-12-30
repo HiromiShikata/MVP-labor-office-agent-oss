@@ -1,0 +1,3 @@
+export const WORKERS_AI_CONSULTATION_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+export const CONSULTATION_MAX_INPUT_TOKENS = 8000;
+export const CONSULTATION_MAX_OUTPUT_TOKENS = 1000;
