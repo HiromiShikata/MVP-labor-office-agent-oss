@@ -42,6 +42,27 @@ describe("App client route protection", () => {
     render(<App />);
     expect(await screen.findByRole("heading", { name: "相談", level: 1 })).toBeTruthy();
   });
+
+  it.each([
+    ["rejects", () => Promise.reject(new Error("offline"))],
+    ["returns a non-success status", () => Promise.resolve(new Response(JSON.stringify({ role: "office" }), { status: 401 }))],
+    ["returns an unknown role", () => Promise.resolve(new Response(JSON.stringify({ role: "unknown" }), { status: 200 }))],
+    ["returns no role", () => Promise.resolve(new Response(JSON.stringify({}), { status: 200 }))],
+  ])("shows no tenant UI when /api/me %s", async (_failure, principalResponse) => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/admin/consultations", search: "", replace: vi.fn() } });
+    const fetchMock = vi.fn(principalResponse);
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "利用者情報を読み込めません", level: 1 })).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryByText("社労士事務所")).toBeNull();
+    expect(screen.queryByText("顧問先ポータル")).toBeNull();
+    expect(screen.queryByRole("heading", { name: /相談|手続き|顧問先|助成金候補|根拠|従業員/ })).toBeNull();
+    expect(fetchMock.mock.calls.every(([input]) => String(input) === "/api/me")).toBe(true);
+  });
 });
 
 const screenPaths = [
