@@ -12,8 +12,7 @@
     "build": "vite build",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "e2e": "bash scripts/e2e-run.sh",
-    "visual": "bash src/web/approved-screens/run.sh"
+    "e2e": "bash scripts/e2e-run.sh"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.25.0",

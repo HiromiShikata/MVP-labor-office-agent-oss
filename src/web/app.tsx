@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 
+import type { AuthenticatedPrincipal } from "./api/principal";
 import { AppShell } from "./layout/AppShell";
 import { ClientDetailPage } from "./pages/client-detail";
 import { ClientListPage } from "./pages/client-list";
@@ -19,21 +20,30 @@ import { isWebScreensEnabled } from "./web-screens-enabled";
 export function App() {
   const webScreensEnabled = isWebScreensEnabled(import.meta.env.VITE_WEB_SCREENS_ENABLED);
   const [ready, setReady] = useState(false);
+  const [principal, setPrincipal] = useState<AuthenticatedPrincipal | null>(null);
   useEffect(() => {
     if (!webScreensEnabled) return;
     fetch("/api/me")
-      .then((response) => response.json() as Promise<{ role: "office" | "client" }>)
+      .then((response) => response.json() as Promise<AuthenticatedPrincipal>)
       .then((principal) => {
         if (principal.role === "client" && (window.location.pathname === "/" || window.location.pathname.startsWith("/admin"))) {
           window.location.replace("/portal/consultations");
           return;
         }
+        setPrincipal(principal);
         setReady(true);
       })
       .catch(() => setReady(true));
   }, [webScreensEnabled]);
   if (!webScreensEnabled) return <h1>公開前です</h1>;
   if (!ready) return null;
+  if (principal?.role === "SuperAdmin") {
+    return (
+      <AppShell navigation="none">
+        <h1>テナントの業務画面はありません</h1>
+      </AppShell>
+    );
+  }
   const path = window.location.pathname;
   const page = path.startsWith("/admin/consultations/") ? (
     <ConsultationDetailPage />
@@ -64,5 +74,5 @@ export function App() {
   ) : (
     <ConsultationListPage />
   );
-  return <AppShell>{page}</AppShell>;
+  return <AppShell navigation={principal?.role === "client" ? "client" : "office"}>{page}</AppShell>;
 }

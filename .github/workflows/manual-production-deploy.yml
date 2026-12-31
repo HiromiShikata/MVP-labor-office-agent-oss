@@ -18,6 +18,11 @@ on:
         required: false
         default: ""
         type: string
+      web_screens_enabled:
+        description: Enable web screens in the deployment
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   deploy:
@@ -61,7 +66,7 @@ jobs:
       - name: Dry-run deploy
         if: steps.mode.outputs.mode == 'dry-run'
         env:
-          VITE_WEB_SCREENS_ENABLED: "true"
+          VITE_WEB_SCREENS_ENABLED: "${{ inputs.web_screens_enabled }}"
         run: npx wrangler deploy --dry-run --outdir dist
       - name: Check required secrets
         if: steps.mode.outputs.mode == 'production'
@@ -126,7 +131,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TENANT_AUTH_ENABLED: ${{ steps.settings.outputs.tenant_auth_enabled }}
           CUSTOM_ROUTE: ${{ steps.settings.outputs.custom_route }}
-          VITE_WEB_SCREENS_ENABLED: "true"
+          VITE_WEB_SCREENS_ENABLED: "${{ inputs.web_screens_enabled }}"
         run: |
           deploy_args=(--var "TENANT_AUTH_ENABLED:${TENANT_AUTH_ENABLED}")
           if [ -n "$CUSTOM_ROUTE" ]; then deploy_args+=(--domains "$CUSTOM_ROUTE"); fi

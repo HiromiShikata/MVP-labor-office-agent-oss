@@ -11,10 +11,10 @@ const navigationIcons: Record<string, IconName> = {
   evidence: "evidence",
   employees: "employees",
 };
-type AppShellProperties = { children: ReactNode };
+type AppShellProperties = { children: ReactNode; navigation?: "office" | "client" | "none" };
 const weekdayLabels = ["日", "月", "火", "水", "木", "金", "土"];
 const formatToday = (date: Date) => `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日（${weekdayLabels[date.getDay()]}）`;
-export function AppShell({ children }: AppShellProperties) {
+export function AppShell({ children, navigation }: AppShellProperties) {
   const [role, setRole] = useState<"office" | "client">(() => {
     const path = window.location.pathname;
     return path === "/portal" || path.startsWith("/portal/") ? "client" : "office";
@@ -22,20 +22,22 @@ export function AppShell({ children }: AppShellProperties) {
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [wide, setWide] = useState<boolean | undefined>(() => (window.matchMedia ? window.matchMedia("(min-width: 768px)").matches : undefined));
   useEffect(() => {
+    if (navigation) return;
     if (!window.matchMedia) return;
     const media = window.matchMedia("(min-width: 768px)");
     const update = () => setWide(media.matches);
     update();
     media.addEventListener?.("change", update);
     return () => media.removeEventListener?.("change", update);
-  }, []);
+  }, [navigation]);
   useEffect(() => {
+    if (navigation) return;
     fetch("/api/me")
       .then((response) => (response.ok ? (response.json() as Promise<{ role: "office" | "client" }>) : Promise.reject()))
       .then((principal) => setRole(principal.role === "client" ? "client" : "office"))
       .catch(() => undefined);
-  }, []);
-  const items = role === "office" ? adminCollections : portalItems;
+  }, [navigation]);
+  const items = navigation === "none" ? [] : navigation === "client" || (navigation === undefined && role === "client") ? portalItems : adminCollections;
   const currentPath = window.location.pathname;
   const navigationLink = (item: (typeof items)[number], className: string) => (
     <a
@@ -52,7 +54,7 @@ export function AppShell({ children }: AppShellProperties) {
       {item.label}
     </a>
   );
-  const sidebarVisible = wide !== false && !(wide === true && navigationOpen);
+  const sidebarVisible = navigation !== "none" && wide !== false && !(wide === true && navigationOpen);
   return (
     <div className="min-h-screen">
       {sidebarVisible ? (
@@ -61,7 +63,9 @@ export function AppShell({ children }: AppShellProperties) {
             <Icon name="clients" className="size-6" />
             労務アシスト
           </strong>
-          <p className="mt-6 px-5 text-[var(--color-muted-foreground)]">{role === "office" ? "社労士事務所" : "顧問先ポータル"}</p>
+          <p className="mt-6 px-5 text-[var(--color-muted-foreground)]">
+            {navigation === "client" || (navigation === undefined && role === "client") ? "顧問先ポータル" : "社労士事務所"}
+          </p>
           <nav className="mt-[17px] px-2">{items.map((item) => navigationLink(item, ""))}</nav>
         </aside>
       ) : null}
@@ -76,10 +80,12 @@ export function AppShell({ children }: AppShellProperties) {
           >
             <Icon name="menu" />
           </button>
-          {wide !== true ? <span className="sr-only">{role === "office" ? "社労士事務所" : "顧問先ポータル"}</span> : null}
+          {wide !== true && navigation !== "none" ? (
+            <span className="sr-only">{navigation === "client" || (navigation === undefined && role === "client") ? "顧問先ポータル" : "社労士事務所"}</span>
+          ) : null}
           <span className="text-[var(--color-muted-foreground)]">{formatToday(new Date())}</span>
         </header>
-        {wide !== true && navigationOpen ? (
+        {navigation !== "none" && wide !== true && navigationOpen ? (
           <div role="dialog" className="fixed inset-0 z-20 bg-[var(--color-card)] p-5">
             <button aria-label="メニューを閉じる" type="button" onClick={() => setNavigationOpen(false)}>
               閉じる
