@@ -7,8 +7,8 @@ export default meta;
 const consultation = {
   id: "consultation-1",
   clientId: "client-example",
-  subject: "週3日勤務のパートの有給休暇",
-  question: "週3日・1日6時間で働くパートが入社から6か月たちました。有給休暇は何日与えればよいでしょうか。",
+  subject: "在宅勤務の申請手続き",
+  question: "在宅勤務を始めるために必要な社内手続きを教えてください。",
 };
 
 export const AutoAnswered: StoryObj<typeof meta> = {
@@ -17,7 +17,7 @@ export const AutoAnswered: StoryObj<typeof meta> = {
       ...consultation,
       status: "auto_answered",
       answer: {
-        body: "継続勤務6か月の付与日数は5日です。[1]",
+        body: "就業規則と社内申請の手順を確認してください。[1]",
         citations: [
           {
             title: "労働基準法",

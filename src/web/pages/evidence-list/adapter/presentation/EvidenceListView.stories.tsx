@@ -31,7 +31,7 @@ export const Laws: StoryObj<typeof meta> = {
     ],
     onSelect: () => undefined,
     offset: 0,
-    total: 2,
+    total: 3,
     onOffsetChange: () => undefined,
   },
 };

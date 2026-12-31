@@ -21,11 +21,16 @@ export function App() {
   const webScreensEnabled = isWebScreensEnabled(import.meta.env.VITE_WEB_SCREENS_ENABLED);
   const [ready, setReady] = useState(false);
   const [principal, setPrincipal] = useState<AuthenticatedPrincipal | null>(null);
+  const [principalLoadFailed, setPrincipalLoadFailed] = useState(false);
   useEffect(() => {
     if (!webScreensEnabled) return;
     fetch("/api/me")
-      .then((response) => response.json() as Promise<AuthenticatedPrincipal>)
+      .then((response) => {
+        if (!response.ok) throw new Error("Unable to load principal");
+        return response.json() as Promise<AuthenticatedPrincipal>;
+      })
       .then((principal) => {
+        if (!["office", "client", "Owner", "SuperAdmin"].includes(principal.role)) throw new Error("Unknown principal role");
         if (principal.role === "client" && (window.location.pathname === "/" || window.location.pathname.startsWith("/admin"))) {
           window.location.replace("/portal/consultations");
           return;
@@ -33,10 +38,14 @@ export function App() {
         setPrincipal(principal);
         setReady(true);
       })
-      .catch(() => setReady(true));
+      .catch(() => {
+        setPrincipalLoadFailed(true);
+        setReady(true);
+      });
   }, [webScreensEnabled]);
   if (!webScreensEnabled) return <h1>公開前です</h1>;
   if (!ready) return null;
+  if (principalLoadFailed) return <h1>利用者情報を読み込めません</h1>;
   if (principal?.role === "SuperAdmin") {
     return (
       <AppShell navigation="none">

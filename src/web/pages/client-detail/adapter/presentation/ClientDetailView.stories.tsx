@@ -15,9 +15,9 @@ export const Overview: StoryObj<typeof meta> = {
     model: {
       client,
       employees: [],
-      consultations: { records: [{ id: "consultation", subject: "月給者の残業単価", createdAt: "2027-01-09T01:00:00Z" }], total: 3 },
-      procedures: { records: [{ id: "procedure", kind: "social_insurance_acquisition", dueOn: "2027-01-18" }], total: 3 },
-      workRules: { records: [{ id: "rule", version: "1", effectiveOn: "2026-04-01", sourceName: "就業規則" }], total: 1 },
+      consultations: { records: [{ id: "consultation", subject: "在宅勤務の申請手続き", createdAt: "2028-03-18T01:00:00Z" }], total: 4 },
+      procedures: { records: [{ id: "procedure", kind: "social_insurance_acquisition", dueOn: "2028-03-19" }], total: 4 },
+      workRules: { records: [{ id: "rule", version: "2", effectiveOn: "2027-10-01", sourceName: "就業規則" }], total: 2 },
       grantCandidates: [],
     },
   },

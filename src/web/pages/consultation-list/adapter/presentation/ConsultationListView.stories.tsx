@@ -9,10 +9,10 @@ export const Records: StoryObj<typeof meta> = {
       {
         id: "consultation",
         clientId: "client",
-        subject: "就業規則",
-        question: "有給休暇について",
+        subject: "在宅勤務の申請手続き",
+        question: "申請に必要な書類について",
         status: "needs_review",
-        createdAt: "2027-01-15T00:00:00Z",
+        createdAt: "2028-03-18T00:00:00Z",
         reasons: ["low_confidence"],
       },
     ],
@@ -20,7 +20,7 @@ export const Records: StoryObj<typeof meta> = {
     onQueryChange: () => undefined,
     offset: 0,
     limit: 50,
-    total: 1,
+    total: 2,
     onOffsetChange: () => undefined,
   },
 };

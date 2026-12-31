@@ -10,7 +10,7 @@ export const Empty: StoryObj<typeof meta> = { args: { ...handlers, records: [], 
 export const Listed: StoryObj<typeof meta> = {
   args: {
     ...handlers,
-    records: [{ id: "procedure-1", kind: "social_insurance_acquisition", status: "collecting_info", employeeName: "佐倉 みのり" }],
-    total: 1,
+    records: [{ id: "procedure-1", kind: "social_insurance_acquisition", status: "collecting_info", employeeName: "架空 花子" }],
+    total: 2,
   },
 };

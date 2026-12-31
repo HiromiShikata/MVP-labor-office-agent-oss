@@ -5,8 +5,8 @@ const meta = { title: "Portal/EmployeeView", component: PortalEmployeeView } sat
 export default meta;
 
 const records = [
-  { id: "employee-1", displayName: "佐倉 みのり", hiredOn: "2027-01-13", leftOn: null, employmentType: "正社員" },
-  { id: "employee-2", displayName: "山岸 佳奈", hiredOn: "2025-06-16", leftOn: null, employmentType: "パート" },
+  { id: "employee-1", displayName: "架空 花子", hiredOn: "2028-03-14", leftOn: null, employmentType: "正社員" },
+  { id: "employee-2", displayName: "架空 次郎", hiredOn: "2026-09-22", leftOn: null, employmentType: "パート" },
 ];
 
 export const Empty: StoryObj<typeof meta> = { args: { records: [], offset: 0, total: 0, onOffsetChange: () => {} } };
