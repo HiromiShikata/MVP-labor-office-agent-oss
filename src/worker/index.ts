@@ -75,6 +75,7 @@ import { registerProcedureRoutes } from "./routes/procedure-routes";
 
 import { tenantCreateHandler, tenantListHandler } from "./tenant-handlers";
 import { tenantSettingsGetHandler, tenantSettingsUpdateHandler } from "./tenant-settings-handler";
+import { termsRoutes } from "./terms-routes";
 import { userCreateHandler } from "./user-create-handler";
 import { userImportHandler } from "./user-import-handler";
 import { userOrganizationMembershipHandler, userOrganizationViewHandler } from "./user-organization-handlers";
@@ -137,6 +138,8 @@ app.use("/*", async (c, next) => {
         path.startsWith("/api/organizations/") ||
         path === "/api/clients/import" ||
         path === "/api/tenant/data-export" ||
+        path.startsWith("/api/terms/") ||
+        path === "/api/application/confirmation" ||
         path.startsWith("/api/auth/sso/"))
     )
       return jsonError("not_found", 404);
@@ -168,7 +171,7 @@ const routeScope = (_method: string, path: string): PermissionScope | null => {
 app.use("/*", async (c, next) => {
   if (isTenantAuthEnabled(c.env)) {
     const path = new URL(c.req.url).pathname;
-    if (path === "/health" || path === "/api/notice" || (path.startsWith("/api/auth/") && path !== "/api/auth/me")) {
+    if (path === "/health" || path === "/api/notice" || path === "/api/terms/current" || (path.startsWith("/api/auth/") && path !== "/api/auth/me")) {
       c.set("user", null);
       c.set("clientCompanyScope", null);
       await next();
@@ -261,7 +264,13 @@ app.use("/*", async (c, next) => {
     if (!operationAllowed && !legacyAllowed) return jsonError("forbidden", 403);
   }
   await next();
-  if (user?.tenantId && ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method) && c.res.status >= 200 && c.res.status < 300) {
+  if (
+    user?.tenantId &&
+    path !== "/api/terms/consents" &&
+    ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method) &&
+    c.res.status >= 200 &&
+    c.res.status < 300
+  ) {
     try {
       await recordAuditEvent(new D1AuditEventRepository(c.env.DB), {
         id: id(),
@@ -813,6 +822,7 @@ app.post("/api/eval/judge", async (c) => {
   if (!input || typeof input.expectedConclusion !== "string" || typeof input.answer !== "string") return jsonError("invalid_request", 400);
   return c.json(evalConclusionJudge(input));
 });
+app.route("/", termsRoutes);
 type TypedResponse = Omit<Response, "json"> & { json(): Promise<{ disposition?: string } & Record<string, unknown>> };
 const worker = Object.assign(app, {
   scheduled: async (_event: ScheduledEvent, environment: Env) => {

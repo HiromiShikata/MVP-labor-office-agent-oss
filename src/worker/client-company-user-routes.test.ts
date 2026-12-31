@@ -766,7 +766,7 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
     it("refuses every registered route that the client-company allow list does not permit", async () => {
       const { db } = await seed();
       const cookie = await loginCookie(db, clientUserEmail);
-      const exemptPaths = ["/health", "/api/notice"];
+      const exemptPaths = ["/health", "/api/notice", "/api/terms/current"];
       const isExempt = (path: string) => exemptPaths.includes(path) || path.startsWith("/api/auth/");
       const checked = app.routes
         .filter((route) => route.method !== "ALL" && route.path !== "/*")
