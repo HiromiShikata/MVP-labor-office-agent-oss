@@ -32,17 +32,6 @@ describe("App client route protection", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
   });
 
-  it("renders the consultation route when principal lookup fails", async () => {
-    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
-    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/admin/consultations", search: "", replace: vi.fn() } });
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Promise.reject(new Error("offline"))),
-    );
-    render(<App />);
-    expect(await screen.findByRole("heading", { name: "相談", level: 1 })).toBeTruthy();
-  });
-
   it.each([
     ["rejects", () => Promise.reject(new Error("offline"))],
     ["returns a non-success status", () => Promise.resolve(new Response(JSON.stringify({ role: "office" }), { status: 401 }))],
