@@ -32,6 +32,54 @@ describe("App client route protection", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
   });
 
+  it.each(["/", "/admin/clients"])(
+    "routes a client-company principal with no role to the portal at %s in tenant mode",
+    async (path) => {
+      vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+      const replace = vi.fn();
+      Object.defineProperty(window, "location", { configurable: true, value: { pathname: path, replace } });
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response(JSON.stringify({ role: null, clientId: "client-1" }), { status: 200 })),
+      );
+      render(<App />);
+      await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
+      expect(screen.queryByText("利用者情報を読み込めません")).toBeNull();
+    },
+  );
+
+  it("shows the client portal shell for a client-company principal with no role", async () => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/portal/procedures", search: "", replace: vi.fn() } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input) === "/api/me"
+          ? new Response(JSON.stringify({ role: null, clientId: "client-1" }), { status: 200 })
+          : new Response(null, { status: 404 }),
+      ),
+    );
+    render(<App />);
+    expect((await screen.findAllByText("顧問先ポータル")).length).toBeGreaterThan(0);
+    expect(screen.queryByText("社労士事務所")).toBeNull();
+    expect(screen.queryByText("利用者情報を読み込めません")).toBeNull();
+  });
+
+  it("shows the office shell for a staff principal with no role and no client in tenant mode", async () => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    const replace = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/admin/clients", search: "", replace } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ role: null, clientId: null }), { status: 200 })),
+    );
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "顧問先", level: 1 })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    expect(screen.queryByText("顧問先ポータル")).toBeNull();
+    expect(screen.queryByText("利用者情報を読み込めません")).toBeNull();
+  });
+
   it.each([
     ["rejects", () => Promise.reject(new Error("offline"))],
     ["returns a non-success status", () => Promise.resolve(new Response(JSON.stringify({ role: "office" }), { status: 401 }))],

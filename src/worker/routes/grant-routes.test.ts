@@ -72,7 +72,7 @@ const seedDatabase = async () => {
     )
     .run(
       "client-a",
-      "あさひ",
+      "テスト用取引先B",
       "p",
       "m",
       "i",
@@ -80,7 +80,7 @@ const seedDatabase = async () => {
       now,
       "tenant-a",
       "client-a2",
-      "あおば",
+      "テスト用取引先A",
       "p",
       "m",
       "i",
@@ -88,7 +88,7 @@ const seedDatabase = async () => {
       now,
       "tenant-a",
       "client-b",
-      "いちょう",
+      "テスト用取引先C",
       "p",
       "m",
       "i",
@@ -152,8 +152,8 @@ const loginCookie = async (db: D1LikeDatabase, email = "staff@example.com") => {
 
 describe("grant routes", () => {
   it.each([
-    { name: "tenant authentication on", environment: environment, email: "owner@example.com", expected: ["あおば", "あさひ"] },
-    { name: "tenant authentication off", environment: officeEnvironmentWithoutTenantAuth, email: undefined, expected: ["あおば", "あさひ", "いちょう"] },
+    { name: "tenant authentication on", environment: environment, email: "owner@example.com", expected: ["テスト用取引先A", "テスト用取引先B"] },
+    { name: "tenant authentication off", environment: officeEnvironmentWithoutTenantAuth, email: undefined, expected: ["テスト用取引先A", "テスト用取引先B", "テスト用取引先C"] },
   ])("orders viewable grant candidates by client name with $name", async ({ environment: makeEnvironment, email, expected }) => {
     const { db } = await seedDatabase();
     const cookie = email ? await loginCookie(db, email) : "";
@@ -182,7 +182,7 @@ describe("grant routes", () => {
       expect.objectContaining({
         id: "candidate-a2",
         clientId: "client-a2",
-        clientName: "あおば",
+        clientName: "テスト用取引先A",
         courseName: "Course 1",
         notice: "受給可否は社労士が確認します",
       }),
