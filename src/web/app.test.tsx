@@ -117,4 +117,40 @@ describe("App web screens flag", () => {
     const view = render(<App />);
     expect(await view.findByRole("heading", { name: heading, level: 1 })).toBeTruthy();
   });
+
+  it.each([
+    "/",
+    "/admin/consultations",
+    "/admin/consultations/example",
+    "/admin/procedures",
+    "/admin/procedures/example",
+    "/admin/clients",
+    "/admin/clients/example",
+    "/admin/subsidies",
+    "/admin/evidence",
+    "/portal/consultations",
+    "/portal/consultations/example",
+    "/portal/employees",
+    "/portal/procedures",
+    "/portal/procedures/example",
+    "/settings",
+  ])("shows the tenant-free shell for SuperAdmin at %s without tenant requests", async (path) => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: path, search: "", replace: vi.fn() } });
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) =>
+      String(input) === "/api/me" ? new Response(JSON.stringify({ role: "SuperAdmin" }), { status: 200 }) : new Response(null, { status: 404 }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    render(<App />);
+
+    expect(await screen.findByRole("heading", { name: "テナントの業務画面はありません", level: 1 })).toBeTruthy();
+    expect(screen.queryByText("社労士事務所")).toBeNull();
+    expect(screen.queryByText("顧問先ポータル")).toBeNull();
+    for (const label of ["相談", "手続き", "顧問先", "助成金候補", "根拠", "従業員", "設定"]) {
+      expect(screen.queryByRole("link", { name: label })).toBeNull();
+    }
+    expect(screen.queryByRole("heading", { name: /相談|手続き|顧問先|助成金候補|根拠|従業員|設定/ })).toBeNull();
+    expect(fetchMock.mock.calls.every(([input]) => String(input) === "/api/me")).toBe(true);
+  });
 });
