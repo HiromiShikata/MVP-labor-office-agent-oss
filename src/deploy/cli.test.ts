@@ -64,7 +64,7 @@ describe("deploy CLI", { timeout: 60000 }, () => {
     {
       name: "requires paid secrets when tenant authentication is enabled",
       variables: { TENANT_AUTH_ENABLED: "true", CLOUDFLARE_API_TOKEN: "token-value", CLOUDFLARE_ACCOUNT_ID: "account-value" },
-      missing: ["SSO_SECRET_KEY"],
+      missing: ["SSO_SECRET_KEY", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SES_ACCESS_KEY_ID", "SES_SECRET_ACCESS_KEY"],
       status: 1,
     },
     {

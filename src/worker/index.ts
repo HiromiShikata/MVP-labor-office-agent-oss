@@ -490,12 +490,7 @@ app.use("/*", async (c, next) => {
   }
   c.set("user", null);
   c.set("clientCompanyScope", null);
-  const path = new URL(c.req.url).pathname;
   if (!c.env.BASIC_AUTH_USERNAME || !c.env.BASIC_AUTH_PASSWORD) return c.text("not configured", 500);
-  if (c.req.method === "GET" && path === "/health") {
-    await next();
-    return;
-  }
   if (!principal(c.req.raw, c.env))
     return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="labor-office-agent-mvp"' } });
   await next();

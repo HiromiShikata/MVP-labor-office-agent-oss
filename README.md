@@ -73,6 +73,12 @@ Actions タブで `Manual production deploy` を選び、`Run workflow` から�
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
 - `SSO_SECRET_KEY`
+- `STRIPE_SECRET_KEY`
+- `STRIPE_WEBHOOK_SECRET`
+- `SES_ACCESS_KEY_ID`
+- `SES_SECRET_ACCESS_KEY`
+- `BASIC_AUTH_USERNAME`
+- `BASIC_AUTH_PASSWORD`
 
 次の repository variables は任意です。`TENANT_AUTH_ENABLED` は `true` または `false`、`CUSTOM_ROUTE` は bare hostname を指定します。workflow input が variable より優先されます。`SSO_SECRET_KEY` は tenant 認証が ON のときだけ Worker に登録します。アプリは `SSO_SECRET_KEY` だけを読むため、これだけを必須にします。既存の `BASIC_AUTH_*` など、これら以外の Worker secret には触れません。
 

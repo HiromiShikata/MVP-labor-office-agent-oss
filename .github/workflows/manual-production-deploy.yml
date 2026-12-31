@@ -68,6 +68,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TENANT_AUTH_ENABLED: ${{ steps.settings.outputs.tenant_auth_enabled }}
           SSO_SECRET_KEY: ${{ secrets.SSO_SECRET_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          SES_ACCESS_KEY_ID: ${{ secrets.SES_ACCESS_KEY_ID }}
+          SES_SECRET_ACCESS_KEY: ${{ secrets.SES_SECRET_ACCESS_KEY }}
         run: npx tsx scripts/deploy/cli.ts missing-secrets
       - name: Resolve D1 database id
         if: steps.mode.outputs.mode == 'production'
@@ -105,8 +109,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           SSO_SECRET_KEY: ${{ secrets.SSO_SECRET_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          SES_ACCESS_KEY_ID: ${{ secrets.SES_ACCESS_KEY_ID }}
+          SES_SECRET_ACCESS_KEY: ${{ secrets.SES_SECRET_ACCESS_KEY }}
         run: |
-          for secret_name in SSO_SECRET_KEY; do
+          for secret_name in SSO_SECRET_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET SES_ACCESS_KEY_ID SES_SECRET_ACCESS_KEY; do
             printf '%s' "${!secret_name}" | npx wrangler secret put "$secret_name"
           done
       - name: Deploy Worker
@@ -130,4 +138,10 @@ jobs:
           npx tsx scripts/deploy/cli.ts health-url >> "$GITHUB_OUTPUT"
       - name: Check deployment health
         if: steps.mode.outputs.mode == 'production'
-        run: npx tsx scripts/deploy/cli.ts health "${{ steps.health_url.outputs.url }}"
+        env:
+          BASIC_AUTH_USERNAME: ${{ secrets.BASIC_AUTH_USERNAME }}
+          BASIC_AUTH_PASSWORD: ${{ secrets.BASIC_AUTH_PASSWORD }}
+          HEALTH_URL: ${{ steps.health_url.outputs.url }}
+        run: |
+          status=$(curl --silent --show-error --user "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" --output /dev/null --write-out '%{http_code}' "$HEALTH_URL")
+          [ "$status" = "200" ] || exit 1
