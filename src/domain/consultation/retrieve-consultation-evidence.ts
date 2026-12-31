@@ -26,10 +26,10 @@ export async function retrieveConsultationEvidence<Row extends { id: string }>(
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const inputTokens =
-      typeof error === "object" && error !== null && "inputTokens" in error && typeof error.inputTokens === "number" ? error.inputTokens : undefined;
+      typeof error === "object" && error !== null && "inputTokens" in error && typeof error.inputTokens === "number" ? error.inputTokens : null;
     const outputTokens =
-      typeof error === "object" && error !== null && "outputTokens" in error && typeof error.outputTokens === "number" ? error.outputTokens : undefined;
-    const failedProposal = inputTokens !== undefined && outputTokens !== undefined ? { articles: [], inputTokens, outputTokens } : null;
+      typeof error === "object" && error !== null && "outputTokens" in error && typeof error.outputTokens === "number" ? error.outputTokens : null;
+    const failedProposal = inputTokens !== null && outputTokens !== null ? { articles: [], inputTokens, outputTokens } : null;
     return { evidence: await ports.searchFullText(consultationEvidenceQuery(input)), proposal: failedProposal, proposalFailureMessage: message };
   }
   if (!proposal.articles.length) return { evidence: await ports.searchFullText(consultationEvidenceQuery(input)), proposal, proposalFailureMessage: "" };
@@ -42,11 +42,11 @@ export async function retrieveConsultationEvidence<Row extends { id: string }>(
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    const inputTokens = typeof proposal.inputTokens === "number" ? proposal.inputTokens : undefined;
-    const outputTokens = typeof proposal.outputTokens === "number" ? proposal.outputTokens : undefined;
+    const inputTokens = typeof proposal.inputTokens === "number" ? proposal.inputTokens : null;
+    const outputTokens = typeof proposal.outputTokens === "number" ? proposal.outputTokens : null;
     return {
       evidence: await ports.searchFullText(consultationEvidenceQuery(input)),
-      proposal: inputTokens !== undefined && outputTokens !== undefined ? proposal : null,
+      proposal: inputTokens !== null && outputTokens !== null ? proposal : null,
       proposalFailureMessage: message,
     };
   }

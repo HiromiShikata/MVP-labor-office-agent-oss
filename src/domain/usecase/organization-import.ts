@@ -33,8 +33,8 @@ export async function importOrganizations(
   });
   if (gate === "denied") return { ok: false as const, error: "forbidden" as const };
   const records = parseCsvWithLineNumbers(input.csv);
-  const header = records[0]?.fields;
-  if (header === undefined) return { ok: false as const, error: "empty_file" as const };
+  const header = records[0]?.fields ?? null;
+  if (header === null) return { ok: false as const, error: "empty_file" as const };
   if (!isImportHeader(header, ORGANIZATION_IMPORT_HEADER)) return { ok: false as const, error: "invalid_header" as const };
   const dataRecords = records.slice(1);
   if (dataRecords.length > IMPORT_MAX_ROWS) return { ok: false as const, error: "too_many_rows" as const };
@@ -63,8 +63,8 @@ export async function importOrganizations(
       }
     } else if (kind === "client") {
       const matches = clients.filter((client) => client.name === name);
-      const [client] = matches;
-      if (matches.length === 0 || client === undefined) errors.push("client_not_found");
+      const [client = null] = matches;
+      if (matches.length === 0 || client === null) errors.push("client_not_found");
       else if (matches.length > 1) errors.push("client_ambiguous");
       else if (client.organized) errors.push("client_already_organized");
       else if (clientIdsInFile.has(client.id)) errors.push("duplicate_client_in_file");

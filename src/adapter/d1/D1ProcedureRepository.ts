@@ -18,6 +18,51 @@ export class D1ProcedureRepository implements ProcedureRepository {
       )
       .run();
   }
+  async resumeEmployeeEvent(input: Parameters<ProcedureRepository["resumeEmployeeEvent"]>[0]) {
+    const { employee, procedureCaseId, draft } = input;
+    const gate =
+      "SELECT 1 FROM procedure_cases WHERE id=? AND client_id=? AND employee_id=? AND status='collecting_info' AND kind='social_insurance_acquisition'";
+    const statements = [
+      this.db
+        .prepare(
+          `UPDATE employees SET display_name=?,hired_on=?,employment_type=?,monthly_pay_yen=?,social_insurance=?,employment_insurance=? WHERE id=? AND client_id=? AND EXISTS(${gate})`,
+        )
+        .bind(
+          employee.displayName,
+          employee.hiredOn,
+          employee.employmentType,
+          employee.monthlyPayYen,
+          employee.socialInsurance,
+          employee.employmentInsurance,
+          employee.id,
+          employee.clientId,
+          procedureCaseId,
+          employee.clientId,
+          employee.id,
+        ),
+    ];
+    if (draft) {
+      statements.push(
+        this.db
+          .prepare(
+            `INSERT INTO application_drafts(id,procedure_case_id,schema_version,payload_json,validation_json,status) SELECT ?,?,'shaho-acquisition-v1',?,?,'drafted' WHERE EXISTS(${gate})`,
+          )
+          .bind(draft.id, procedureCaseId, draft.payload, JSON.stringify({ errors: [] }), procedureCaseId, employee.clientId, employee.id),
+        this.db
+          .prepare(
+            "INSERT INTO deadlines(id,procedure_case_id,due_on,basis_evidence_id,status) SELECT ?,?,?,NULL,'open' WHERE EXISTS(SELECT 1 FROM application_drafts WHERE id=?)",
+          )
+          .bind(draft.deadlineId, procedureCaseId, draft.deadlineOn, draft.id),
+        this.db
+          .prepare("UPDATE procedure_cases SET status='drafted',event_date=? WHERE id=? AND EXISTS(SELECT 1 FROM application_drafts WHERE id=?)")
+          .bind(employee.hiredOn, procedureCaseId, draft.id),
+      );
+    }
+    await this.db.batch(statements);
+    if (draft) return (await this.findDraft(procedureCaseId))?.id === draft.id;
+    const procedure = await this.find(procedureCaseId);
+    return procedure?.clientId === employee.clientId && procedure.employeeId === employee.id && procedure.status === "collecting_info";
+  }
   async createProcedure(procedure: Parameters<ProcedureRepository["createProcedure"]>[0]) {
     await this.db
       .prepare("INSERT INTO procedure_cases(id,client_id,employee_id,kind,status,event_date,created_at) VALUES(?,?,?,?,?,?,?)")

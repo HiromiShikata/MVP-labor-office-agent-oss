@@ -16,6 +16,34 @@ const repository = (existing: Array<{ id: string; tenantId: string; name: string
   }) as unknown as RoleRepository;
 
 describe("createRole", () => {
+  it("stores empty operations when operations is null", async () => {
+    const created: unknown[] = [];
+    const roleRepository = repository();
+    roleRepository.create = async (role) => void created.push(role);
+    const result = await createRole(
+      roleRepository,
+      { tenantId: "tenant-a", name: "Custom", scopes: ["consultation"], operations: null as never },
+      () => new Date(),
+      () => "role-a",
+    );
+    expect(result).toMatchObject({ ok: true, role: { operations: [] } });
+    expect(created).toEqual([{ id: "role-a", tenantId: "tenant-a", name: "Custom", scopes: ["consultation"], operations: [] }]);
+  });
+
+  it("omits operations when the operations key is absent", async () => {
+    const created: unknown[] = [];
+    const roleRepository = repository();
+    roleRepository.create = async (role) => void created.push(role);
+    const result = await createRole(
+      roleRepository,
+      { tenantId: "tenant-a", name: "Custom", scopes: ["consultation"] },
+      () => new Date(),
+      () => "role-a",
+    );
+    expect(result).toEqual({ ok: true, role: { id: "role-a", tenantId: "tenant-a", name: "Custom", scopes: ["consultation"] } });
+    expect(created).toEqual([{ id: "role-a", tenantId: "tenant-a", name: "Custom", scopes: ["consultation"] }]);
+  });
+
   it.each([
     [{ name: "", scopes: ["consultation"] }, "invalid_role_name"],
     [{ name: "x".repeat(65), scopes: ["consultation"] }, "invalid_role_name"],

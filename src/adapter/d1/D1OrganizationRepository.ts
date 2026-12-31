@@ -1,4 +1,5 @@
 import type { OrganizationKind, OrganizationRepository, OrganizationSummary } from "../../domain/usecase/adapter-interface/repository/organization-repository";
+import type { ClientCompanyMembership } from "../../domain/user/client-company-user";
 
 type OrganizationRow = {
   id: string;
@@ -55,6 +56,16 @@ export class D1OrganizationRepository implements OrganizationRepository {
       .bind(targetUserId, actorUserId)
       .first<{ found: number }>();
     return row !== null;
+  }
+
+  async listMembershipsForUser(userId: string): Promise<ClientCompanyMembership[]> {
+    const rows = await this.db
+      .prepare(
+        "SELECT o.kind AS kind, o.client_id AS clientId FROM organization_memberships m JOIN organizations o ON o.id = m.organization_id WHERE m.user_id = ?",
+      )
+      .bind(userId)
+      .all<{ kind: OrganizationKind; clientId: string | null }>();
+    return (rows.results ?? []).map((row) => ({ kind: row.kind, clientId: row.clientId }));
   }
 
   async findClientNameInTenant(tenantId: string, clientId: string): Promise<string | null> {

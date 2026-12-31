@@ -51,8 +51,8 @@ export async function importUsers(
   if (!tenantId) return { ok: false as const, error: "forbidden" as const };
   if (actorCheck(input, "user-manage", "tenant") === "denied") return { ok: false as const, error: "forbidden" as const };
   const records = parseCsvWithLineNumbers(input.csv);
-  const header = records[0]?.fields;
-  if (header === undefined) return { ok: false as const, error: "empty_file" as const };
+  const header = records[0]?.fields ?? null;
+  if (header === null) return { ok: false as const, error: "empty_file" as const };
   if (!isImportHeader(header, USER_IMPORT_HEADER)) return { ok: false as const, error: "invalid_header" as const };
   const dataRecords = records.slice(1);
   if (dataRecords.length > IMPORT_MAX_ROWS) return { ok: false as const, error: "too_many_rows" as const };

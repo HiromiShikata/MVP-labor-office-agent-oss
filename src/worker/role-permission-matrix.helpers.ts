@@ -282,7 +282,7 @@ export const seed = async () => {
       database.prepare("INSERT INTO user_roles(user_id,role_id) VALUES (?,?)").run(id, `${operation}-${visibility}`);
       if (visibility === "viewable-organizations") {
         database.prepare("INSERT INTO organization_view_grants(user_id,organization_id) VALUES (?,?),(?,?)").run(id, "department-a", id, "client-org-a");
-        database.prepare("INSERT INTO organization_memberships(user_id,organization_id) VALUES (?,?)").run(id, "client-org-a");
+        database.prepare("INSERT INTO organization_memberships(user_id,organization_id) VALUES (?,?)").run(id, "department-a");
       }
     }
   database.prepare("INSERT INTO user_clients(user_id,client_id) VALUES (?,?)").run("user-manage-v", "client-a");
@@ -343,6 +343,7 @@ export type MatrixRow = {
   allow: Partial<Record<MatrixOperation, ("T" | "V")[]>>;
   owner: boolean;
   superAdmin: boolean;
+  anyLoggedInPrincipal?: true;
   outOfRange?: { path: string; body?: unknown };
   listIds?: { key: "consultations" | "procedures" | "candidates" | "users" | "organizations" | "aiUsageRecords"; ids: string[] };
 };
@@ -412,6 +413,16 @@ export const matrixRows: MatrixRow[] = [
     owner: true,
     superAdmin: false,
     outOfRange: { path: "/api/consultations/consultation-hidden?clientId=client-hidden" },
+  },
+  {
+    route: "GET /api/auth/me",
+    method: "GET",
+    path: "/api/auth/me",
+    success: 200,
+    allow: {},
+    owner: true,
+    superAdmin: true,
+    anyLoggedInPrincipal: true,
   },
   {
     route: "POST /api/consultations/:id/approve",
@@ -494,6 +505,16 @@ export const matrixRows: MatrixRow[] = [
     owner: true,
     superAdmin: false,
     outOfRange: { path: "/api/procedures/procedure-hidden?clientId=client-hidden" },
+  },
+  {
+    route: "GET /api/employees",
+    method: "GET",
+    path: "/api/employees",
+    success: 200,
+    allow: matrixB("client-and-employee-register"),
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/employees?clientId=client-hidden" },
   },
   {
     route: "POST /api/procedures/bulk-approve",
@@ -793,6 +814,7 @@ export const matrixOwnerBRoutes = new Set([
   "GET /api/consultations",
   "GET /api/procedures",
   "GET /api/ai-usage-records",
+  "GET /api/employees",
   "GET /api/grant-candidates",
   "GET /api/roles",
   "DELETE /api/roles/:id",
@@ -829,6 +851,7 @@ const matrixFixtureImageBuffer = Buffer.from(matrixFixtureImage);
 const matrixCaseFixture = deserializeFixture(matrixFixtureImage);
 
 const matrixExpected = (row: MatrixRow, principal: MatrixPrincipal, outOfRange: boolean) => {
+  if (row.anyLoggedInPrincipal) return row.success;
   if (principal === "SuperAdmin") return row.superAdmin ? row.success : 403;
   if (principal === "Owner A") return row.owner ? row.success : 403;
   if (principal === "Owner B") return matrixOwnerBRoutes.has(row.route) ? row.success : 403;

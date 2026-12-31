@@ -98,6 +98,19 @@ describe("retrieveConsultationEvidence", () => {
     });
   });
 
+  it("does not keep a proposal without numeric tokens when article lookup fails", async () => {
+    const successfulProposal: ArticleProposal = { ...proposal };
+    const ports: ConsultationEvidenceRetrievalPorts<EvidenceRow> = {
+      searchFullText: vi.fn().mockResolvedValue(fullTextRows),
+      findEvidenceByArticles: vi.fn().mockRejectedValue(new Error("lookup failed after proposal")),
+      proposeArticles: vi.fn().mockResolvedValue(successfulProposal),
+    };
+    await expect(retrieveConsultationEvidence(input, ports)).resolves.toMatchObject({
+      proposal: null,
+      proposalFailureMessage: "lookup failed after proposal",
+    });
+  });
+
   it("keeps token usage when article proposing fails after a paid call", async () => {
     const proposalFailure = Object.assign(new Error("response was not parseable"), { inputTokens: 1000, outputTokens: 50 });
     const ports: ConsultationEvidenceRetrievalPorts<EvidenceRow> = {

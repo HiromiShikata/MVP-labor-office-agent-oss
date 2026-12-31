@@ -150,11 +150,10 @@ describe("consultationCreate", () => {
     error.mockRestore();
   });
 
-  const unevaluatedOrFailedCases: Array<{ record: Readonly<Record<string, "passed" | "failed">>; reason: string }> = [
-    { record: { [WORKERS_AI_CONSULTATION_MODEL]: "failed" as const }, reason: "model_evaluation_failed" },
+  it.each<{ record: Readonly<Record<string, "passed" | "failed">>; reason: string }>([
+    { record: { [WORKERS_AI_CONSULTATION_MODEL]: "failed" }, reason: "model_evaluation_failed" },
     { record: {}, reason: "model_not_evaluated" },
-  ];
-  it.each(unevaluatedOrFailedCases)("keeps an unevaluated or failed model in review", async ({ record, reason }) => {
+  ])("keeps an unevaluated or failed model in review", async ({ record, reason }) => {
     const taskPorts = ports({ modelEvaluationRecord: record });
     const result = await consultationCreate(input, taskPorts);
     expect(result).toMatchObject({ outcome: "created", disposition: "needs_review", reasons: expect.arrayContaining([reason]) });

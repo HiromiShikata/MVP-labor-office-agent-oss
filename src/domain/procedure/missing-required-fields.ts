@@ -17,11 +17,11 @@ export function listMissingRequiredFields(input: RequiredEmployeeFields | Legacy
     ["address", !input.address],
     ["employmentType", !input.employmentType],
     ["hiredOn", !input.hiredOn],
-    ["monthlyPayYen", input.monthlyPayYen === null || input.monthlyPayYen === undefined],
+    ["monthlyPayYen", input.monthlyPayYen == null],
     ["applicableInsurance", !input.applicableInsurance],
   ];
   if ("prefecture" in input || "ageYears" in input) {
-    fields.push(["prefecture", !prefecture], ["ageYears", ageYears === null || ageYears === undefined]);
+    fields.push(["prefecture", !prefecture], ["ageYears", ageYears == null]);
   }
   return fields.filter(([, missing]) => missing).map(([field]) => field);
 }

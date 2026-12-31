@@ -16,8 +16,8 @@ export async function updateOrganizationName(
   if (!organization) return { ok: false as const, error: "organization_not_found" as const };
   if (request.operationVisibility !== "tenant") {
     if (!isOrganizationVisibleTo(request.actor, organization)) return { ok: false as const, error: "organization_not_assigned" as const };
-    if (request.operationVisibility === undefined && !isOrganizationManageableBy(request.actor, organization))
-      return { ok: false as const, error: "forbidden" as const };
+    const operationVisibilityProvided = typeof request.operationVisibility === "string" || request.operationVisibility === null;
+    if (!operationVisibilityProvided && !isOrganizationManageableBy(request.actor, organization)) return { ok: false as const, error: "forbidden" as const };
   }
   if (organization.kind === "client") return { ok: false as const, error: "client_organization_not_renamable" as const };
   const name = request.name.trim();

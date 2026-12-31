@@ -10,6 +10,7 @@ import { D1AuditEventRepository } from "../adapter/d1/D1AuditEventRepository";
 import { D1ClientRepository } from "../adapter/d1/D1ClientRepository";
 import { D1ConsentRepository } from "../adapter/d1/D1ConsentRepository";
 import { D1ConsultationRepository } from "../adapter/d1/D1ConsultationRepository";
+import { D1EmployeeRepository } from "../adapter/d1/D1EmployeeRepository";
 import { D1EvidenceMaterialRepository } from "../adapter/d1/D1EvidenceMaterialRepository";
 import { D1GrantCandidateRepository } from "../adapter/d1/D1GrantCandidateRepository";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
@@ -48,6 +49,7 @@ import { type ConsultationCreatePorts, consultationCreate } from "../domain/usec
 import { consultationFind } from "../domain/usecase/consultation-find";
 import { consultationList } from "../domain/usecase/consultation-list";
 import { consultationReviewRequest } from "../domain/usecase/consultation-review-request";
+import { employeeList } from "../domain/usecase/employee-list";
 import { evalConclusionJudge } from "../domain/usecase/eval-conclusion-judge";
 import { evidenceMaterialRegister, parseEvidenceMaterialInput } from "../domain/usecase/evidence-material-register";
 import { grantCandidateGenerate } from "../domain/usecase/grant-candidate-generate";
@@ -72,6 +74,8 @@ import { userLogout } from "../domain/usecase/user-logout";
 import { replaceUserRoles } from "../domain/usecase/user-roles-replace";
 import { userSessionResolve } from "../domain/usecase/user-session-resolve";
 import { checkUserClientAccess } from "../domain/user/check-user-client-access";
+import { type ClientCompanyUserScope, resolveClientCompanyUserScope } from "../domain/user/client-company-user";
+import { isClientCompanyUserRouteAllowed } from "../domain/user/client-company-user-routes";
 import type { User } from "../domain/user/user";
 import { clientImportHandler } from "./client-import-handler";
 import { organizationCreateHandler, organizationFindHandler, organizationListHandler, organizationUpdateHandler } from "./organization-handlers";
@@ -144,6 +148,7 @@ const readJson = async <T>(request: Request): Promise<T | null> => {
 const consultationRepository = (env: Env) => new D1ConsultationRepository(env.DB);
 const consentRepository = (env: Env) => new D1ConsentRepository(env.DB);
 const procedureRepository = (env: Env) => new D1ProcedureRepository(env.DB);
+const employeeRepository = (env: Env) => new D1EmployeeRepository(env.DB);
 const generator = (env: Env) => new WorkersAiConsultationAnswerGenerator(env.AI);
 const articleProposer = (env: Env) => new WorkersAiArticleProposer(new WorkersAiBindingArticleGenerator(env.AI));
 const mapGrantCandidate = (candidate: Awaited<ReturnType<typeof grantCandidateList>>["candidates"][number]) => ({
@@ -175,7 +180,17 @@ const mapProcedure = (item: Awaited<ReturnType<ReturnType<typeof procedureReposi
     eventDate: item.eventDate,
     createdAt: item.createdAt,
   };
-type WorkerContext = { Bindings: Env; Variables: { user: User | null } };
+type WorkerContext = { Bindings: Env; Variables: { user: User | null; clientCompanyScope: ClientCompanyUserScope | null } };
+type ClientCompanyScopeContext = { get(name: "clientCompanyScope"): ClientCompanyUserScope | null };
+const clientCompanyScopeOf = async (env: Env, user: User): Promise<ClientCompanyUserScope | null> => {
+  if (user.role !== null) return null;
+  const scope = resolveClientCompanyUserScope(await new D1OrganizationRepository(env.DB).listMembershipsForUser(user.id));
+  return scope;
+};
+const ownClientIdOf = (c: ClientCompanyScopeContext) => {
+  const scope = c.get("clientCompanyScope");
+  return scope?.kind === "client" ? scope.clientId : null;
+};
 const app = new Hono<WorkerContext>();
 const userRepository = (env: Env) => new D1UserRepository(env.DB);
 const userSessionRepository = (env: Env) => new D1UserSessionRepository(env.DB);
@@ -212,10 +227,17 @@ const legacyScopeApplies = async (c: { env: Env }, user: User, operation: RoleOp
   const scopes = await new D1RoleRepository(c.env.DB).listScopesForUser(user.tenantId, user.id);
   return scopes.some((scope) => ROLE_OPERATION_LEGACY_SCOPES[operation].includes(scope));
 };
-const tenantPermitted = async (c: { req: { raw: Request }; env: Env; get(name: "user"): User | null }, clientId: string) => {
+const tenantPermitted = async (c: { req: { raw: Request }; env: Env; get(name: "user"): User | null } & ClientCompanyScopeContext, clientId: string) => {
   if (!isTenantAuthEnabled(c.env)) return permitted(c.req.raw, c.env, clientId);
   const user = currentUser(c);
   if (user === null) return false;
+  const clientCompanyScope = c.get("clientCompanyScope");
+  if (clientCompanyScope?.kind === "client")
+    return (
+      clientCompanyScope.clientId !== null &&
+      clientCompanyScope.clientId === clientId &&
+      (await new D1ClientRepository(c.env.DB).findTenantIdByClientId(clientId)) === user.tenantId
+    );
   const clientTenantId = await new D1ClientRepository(c.env.DB).findTenantIdByClientId(clientId);
   if (checkTenantClientAccess(user, clientTenantId) !== "allowed") return false;
   if (user.role === "SuperAdmin") return false;
@@ -252,7 +274,9 @@ const viewableOrganizationClientIds = async (c: { env: Env }, user: User) => {
     .all<{ id: string }>();
   return rows.results.map((row) => row.id);
 };
-const viewableClientIds = async (c: { req: { raw: Request }; env: Env; get(name: "user"): User | null }) => {
+const viewableClientIds = async (c: { req: { raw: Request }; env: Env; get(name: "user"): User | null } & ClientCompanyScopeContext) => {
+  const clientCompanyScope = c.get("clientCompanyScope");
+  if (clientCompanyScope?.kind === "client") return clientCompanyScope.clientId === null ? [] : [clientCompanyScope.clientId];
   const requested = new URL(c.req.raw.url).searchParams.get("clientId");
   if (requested) return [requested];
   const user = currentUser(c);
@@ -360,6 +384,11 @@ const ROLE_OPERATION_ROUTE_TABLE: readonly {
     matches: (path) => path === "/api/consents" || path === "/api/employee-events",
   },
   {
+    requirements: [{ operation: "client-and-employee-register", visibility: "viewable-organizations" }],
+    methods: ["GET"],
+    matches: (path) => path === "/api/employees",
+  },
+  {
     requirements: [{ operation: "procedure-approve", visibility: "viewable-organizations" }],
     methods: ["POST"],
     matches: (path) => path === "/api/procedures/bulk-approve",
@@ -418,7 +447,7 @@ const routeScope = (_method: string, path: string): PermissionScope | null => {
   if (path.startsWith("/api/consultations")) return "consultation";
   if (path.startsWith("/api/procedures")) return "procedure";
   if (path.startsWith("/api/grant-candidates") || path === "/api/evidence-materials") return "grant";
-  if (path === "/api/consents" || path === "/api/employee-events") return "client";
+  if (path === "/api/consents" || path === "/api/employee-events" || path === "/api/employees") return "client";
   return null;
 };
 const routePattern = (method: string, path: string) => {
@@ -439,8 +468,9 @@ const routePattern = (method: string, path: string) => {
 app.use("/*", async (c, next) => {
   if (isTenantAuthEnabled(c.env)) {
     const path = new URL(c.req.url).pathname;
-    if (path === "/health" || path === "/api/notice" || path.startsWith("/api/auth/")) {
+    if (path === "/health" || path === "/api/notice" || (path.startsWith("/api/auth/") && path !== "/api/auth/me")) {
       c.set("user", null);
+      c.set("clientCompanyScope", null);
       await next();
       return;
     }
@@ -454,10 +484,12 @@ app.use("/*", async (c, next) => {
     );
     if (!user) return jsonError("unauthorized", 401);
     c.set("user", user);
+    c.set("clientCompanyScope", await clientCompanyScopeOf(c.env, user));
     await next();
     return;
   }
   c.set("user", null);
+  c.set("clientCompanyScope", null);
   const path = new URL(c.req.url).pathname;
   if (!c.env.BASIC_AUTH_USERNAME || !c.env.BASIC_AUTH_PASSWORD) return c.text("not configured", 500);
   if (c.req.method === "GET" && path === "/health") {
@@ -471,13 +503,16 @@ app.use("/*", async (c, next) => {
 app.use("/*", async (c, next) => {
   if (!isTenantAuthEnabled(c.env)) return next();
   const path = new URL(c.req.url).pathname;
-  if (path.startsWith("/api/auth/") || path === "/health" || path === "/api/notice") return next();
+  if ((path.startsWith("/api/auth/") && path !== "/api/auth/me") || path === "/health" || path === "/api/notice") return next();
+  const clientCompanyScope = c.get("clientCompanyScope");
+  const isClientCompanyRoute = clientCompanyScope?.kind === "client";
+  if (isClientCompanyRoute && !isClientCompanyUserRouteAllowed(c.req.method, path)) return jsonError("forbidden", 403);
   const user = currentUser(c);
   const scope = routeScope(c.req.method, path);
   const operation = routeRequirements(c.req.method, path);
   if (user && user.role !== "Owner" && (path === "/api/tenant/settings" || path === "/api/tenant/sso-connection" || path === "/api/tenant/data-export"))
     return jsonError("forbidden", 403);
-  if (scope && user) {
+  if (scope && user && !isClientCompanyRoute) {
     if (user.role === "SuperAdmin" && ["consultation", "procedure", "grant", "client"].includes(scope)) return jsonError("forbidden", 403);
     if (
       (path === "/api/roles" || path.startsWith("/api/roles/") || path === "/api/users" || path.startsWith("/api/users/") || path === "/api/audit-events") &&
@@ -523,6 +558,12 @@ app.use("/*", async (c, next) => {
   }
   return c.res;
 });
+app.get("/api/auth/me", (c) => {
+  const user = currentUser(c);
+  if (!user) return jsonError("unauthorized", 401);
+  const kind = c.get("clientCompanyScope")?.kind === "client" ? "client" : "office";
+  return c.json({ user: { kind } });
+});
 app.post("/api/auth/login", async (c) => {
   if (!isTenantAuthEnabled(c.env)) return jsonError("not_found", 404);
   const input = await readJson<{ email: string; password: string }>(c.req.raw);
@@ -553,10 +594,14 @@ app.post("/api/auth/login", async (c) => {
       return jsonError("audit_write_failed", 500);
     }
   }
-  return new Response(JSON.stringify({ user: { id: result.user.id, tenantId: result.user.tenantId, email: result.user.email, role: result.user.role } }), {
-    status: 200,
-    headers: { "content-type": "application/json", "Set-Cookie": buildUserSessionSetCookie(result.token, 604800) },
-  });
+  const kind = (await clientCompanyScopeOf(c.env, result.user))?.kind === "client" ? "client" : "office";
+  return new Response(
+    JSON.stringify({ user: { id: result.user.id, tenantId: result.user.tenantId, email: result.user.email, role: result.user.role, kind } }),
+    {
+      status: 200,
+      headers: { "content-type": "application/json", "Set-Cookie": buildUserSessionSetCookie(result.token, 604800) },
+    },
+  );
 });
 app.post("/api/auth/logout", async (c) => {
   if (!isTenantAuthEnabled(c.env)) return jsonError("not_found", 404);
@@ -757,7 +802,9 @@ app.post("/api/consultations", async (c) => {
   const citations = result.citations;
   return c.json({
     consultationId: result.consultationId,
-    ...(result.disposition === "auto_answered" ? { answer: { body: result.answer.body, confidence: result.answer.confidence, citations } } : {}),
+    ...(result.disposition === "auto_answered"
+      ? { answer: { ...(c.get("clientCompanyScope")?.kind === "client" ? {} : { body: result.answer.body }), confidence: result.answer.confidence, citations } }
+      : {}),
     evidenceIds: result.evidenceIds,
     disposition: result.disposition,
     reasons: result.reasons,
@@ -785,7 +832,9 @@ app.get("/api/consultations/:id", async (c) => {
   const result = await consultationFind({ id: c.req.param("id") }, { repository: consultationRepository(c.env) });
   if (result.outcome === "not_found" || !result.consultation) return jsonError("not found", 404);
   const clientId =
-    effectiveClientId(c.req.raw, c.env) ?? (principal(c.req.raw, c.env)?.role === "office" && result.answer ? result.consultation.clientId : null);
+    effectiveClientId(c.req.raw, c.env) ??
+    ownClientIdOf(c) ??
+    (principal(c.req.raw, c.env)?.role === "office" && result.answer ? result.consultation.clientId : null);
   if (!clientId) return jsonError("client_id_required", 400);
   if (!(await tenantPermitted(c, clientId)) || result.consultation.clientId !== clientId) return jsonError("forbidden", 403);
   const citations = result.citations;
@@ -800,9 +849,9 @@ app.get("/api/consultations/:id", async (c) => {
       updatedAt: result.consultation.updatedAt,
       disposition: result.consultation.disposition ?? result.answer?.disposition,
       reasons: result.consultation.reasons ?? [],
-      ...(result.answer?.disposition === "auto_answered" && !approved
+      ...(result.answer?.disposition === "auto_answered" && !approved && !ownClientIdOf(c)
         ? { answer: { body: result.answer.body, confidence: result.answer.confidence, citations } }
-        : approved
+        : approved && (!ownClientIdOf(c) || !!result.answer?.approvedBy)
           ? { answer: result.answer?.body }
           : {}),
       approvedBy: result.answer?.approvedBy ?? null,
@@ -866,11 +915,14 @@ app.get("/api/consents", async (c) => {
   return result.outcome === "not_found" ? jsonError("consent_not_found", 404) : c.json(result.record);
 });
 app.post("/api/employee-events", async (c) => {
-  const input = await readJson<{ clientId: string; kind: "join" | "leave"; leaveDate?: string; employee: Record<string, unknown> }>(c.req.raw);
+  const input = await readJson<{ clientId: string; kind: "join" | "leave"; leaveDate?: string; procedureCaseId?: string; employee: Record<string, unknown> }>(
+    c.req.raw,
+  );
   if (
     !input ||
     typeof input.clientId !== "string" ||
     (input.kind !== "join" && input.kind !== "leave") ||
+    (input.procedureCaseId !== undefined && (typeof input.procedureCaseId !== "string" || !input.procedureCaseId)) ||
     !input.employee ||
     typeof input.employee !== "object" ||
     Object.keys(input.employee).length === 0
@@ -887,6 +939,7 @@ app.post("/api/employee-events", async (c) => {
     noticeVersion: notice.noticeVersion,
   });
   if (result.outcome === "consent_required") return jsonError("consent_required", 403);
+  if (result.outcome === "invalid_procedure_case") return jsonError("invalid_procedure_case", 400);
   if (result.outcome === "collecting_info")
     return c.json({ procedureCaseId: result.procedureCaseId, status: "collecting_info", missingFields: result.missingFields, questions: result.questions });
   if (result.outcome === "created")
@@ -913,8 +966,19 @@ app.get("/api/procedures", async (c) => {
   const rows = await procedureRepository(c.env).list(clientId, c.req.query("status") ?? null);
   return c.json({ procedures: rows.map(mapProcedure) });
 });
+app.get("/api/employees", async (c) => {
+  const clientId = effectiveClientId(c.req.raw, c.env) ?? ownClientIdOf(c);
+  if (isTenantAuthEnabled(c.env) && !clientId) {
+    const result = await employeeList({ clientIds: await viewableClientIds(c) }, { repository: employeeRepository(c.env) });
+    return c.json({ employees: result.employees });
+  }
+  if (!clientId) return jsonError("client_id_required", 400);
+  if (!(await tenantPermitted(c, clientId))) return jsonError("forbidden", 403);
+  const result = await employeeList({ clientIds: [clientId] }, { repository: employeeRepository(c.env) });
+  return c.json({ employees: result.employees });
+});
 app.get("/api/procedures/:id", async (c) => {
-  const clientId = effectiveClientId(c.req.raw, c.env);
+  const clientId = effectiveClientId(c.req.raw, c.env) ?? ownClientIdOf(c);
   if (!clientId) return jsonError("client_id_required", 400);
   const repository = procedureRepository(c.env);
   const row = await repository.find(c.req.param("id"));
@@ -1345,6 +1409,7 @@ const worker = Object.assign(app, {
   },
 });
 export default worker as unknown as {
+  routes: typeof app.routes;
   fetch: typeof app.fetch;
   request: (...arguments_: Parameters<typeof app.request>) => Promise<TypedResponse>;
   scheduled: (event: { scheduledTime: number; cron: string }, environment: Env) => Promise<void>;

@@ -1,5 +1,5 @@
 import { convertTokensToNeurons, WORKERS_AI_FREE_DAILY_NEURONS } from "../ai/ai-daily-budget";
-import { judgeModelEvaluationGate } from "../ai/model-evaluation-record";
+import { judgeModelEvaluationGate, type ModelEvaluationRecord } from "../ai/model-evaluation-record";
 import { reservedNeuronsForPrompt } from "../ai/workers-ai-call-reservation";
 import { WORKERS_AI_CONSULTATION_MODEL } from "../ai/workers-ai-consultation-model";
 import type { ArticleProposal } from "../consultation/article-proposal";
@@ -36,7 +36,7 @@ export type ConsultationCreatePorts = {
   createId: () => string;
   timestamp: () => string;
   noticeVersion: string;
-  modelEvaluationRecord?: Readonly<Record<string, "passed" | "failed">>;
+  modelEvaluationRecord?: ModelEvaluationRecord;
   articleProposer?: { propose(input: { subject: string; body: string }): Promise<ArticleProposal> };
 };
 

@@ -21,14 +21,8 @@ const evaluationResults = readdirSync(confirmationResultsDirectoryUrl)
     ),
   }));
 
-type GateCase = {
-  model: string | null;
-  record: ModelEvaluationRecord;
-  expected: { autoAnswerAllowed: boolean; reason: "model_not_evaluated" | "model_evaluation_failed" | null };
-};
-
 describe("judgeModelEvaluationGate", () => {
-  it.each<GateCase>([
+  it.each<{ model: string | null; record: ModelEvaluationRecord; expected: { autoAnswerAllowed: boolean; reason: string | null } }>([
     { model: "passed-model", record: { "passed-model": "passed" as const }, expected: { autoAnswerAllowed: true, reason: null } },
     {
       model: "failed-model",

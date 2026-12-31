@@ -191,10 +191,15 @@ const createClientOrganizations = async (db: D1LikeDatabase, ownerCookie: string
   expect(clientB.status).toBe(201);
   const clientAOrganizationId = ((await clientA.json()) as { organization: { id: string } }).organization.id;
   const clientCOrganizationId = ((await clientB.json()) as { organization: { id: string } }).organization.id;
-  const viewGrant = await request(db, ownerCookie, "/api/users/view-a/organization-views", "PUT", { organizationIds: [clientAOrganizationId] });
+  const officeDepartment = await request(db, ownerCookie, "/api/organizations", "POST", { kind: "department", name: "Office department" });
+  expect(officeDepartment.status).toBe(201);
+  const officeDepartmentId = ((await officeDepartment.json()) as { organization: { id: string } }).organization.id;
+  const viewGrant = await request(db, ownerCookie, "/api/users/view-a/organization-views", "PUT", {
+    organizationIds: [clientAOrganizationId, officeDepartmentId],
+  });
   const targetViewMembership = await request(db, ownerCookie, "/api/users/target-view/organizations", "PUT", { organizationIds: [clientAOrganizationId] });
   const targetHiddenMembership = await request(db, ownerCookie, "/api/users/target-hidden/organizations", "PUT", { organizationIds: [clientCOrganizationId] });
-  const viewMembership = await request(db, ownerCookie, "/api/users/view-a/organizations", "PUT", { organizationIds: [clientAOrganizationId] });
+  const viewMembership = await request(db, ownerCookie, "/api/users/view-a/organizations", "PUT", { organizationIds: [officeDepartmentId] });
   expect(viewGrant.status).toBe(200);
   expect(targetViewMembership.status).toBe(200);
   expect(targetHiddenMembership.status).toBe(200);

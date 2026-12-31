@@ -49,6 +49,11 @@ export type EmployeeRecord = {
 };
 export type ProcedureRepository = {
   createEmployee(employee: EmployeeRecord): Promise<void>;
+  resumeEmployeeEvent(input: {
+    procedureCaseId: string;
+    employee: EmployeeRecord;
+    draft?: { id: string; payload: string; deadlineId: string; deadlineOn: string };
+  }): Promise<boolean>;
   createProcedure(procedure: ProcedureRecord): Promise<void>;
   createEmployeeEvent(event: { id: string; clientId: string; employeeId: string; kind: string; payload: string; createdAt: string }): Promise<void>;
   createDeadline(record: { id: string; procedureCaseId: string; dueOn: string }): Promise<void>;

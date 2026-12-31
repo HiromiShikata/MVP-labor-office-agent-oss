@@ -33,12 +33,14 @@ export const parseEvidenceMaterialInput = (raw: unknown): EvidenceMaterialInput 
   const body = boundedText(input.body, BODY_MAX_LENGTH);
   const sourceUrl = boundedText(input.sourceUrl, SOURCE_URL_MAX_LENGTH);
   const sourceVersion = boundedText(input.sourceVersion, SOURCE_VERSION_MAX_LENGTH);
-  const locator = input.locator === undefined || input.locator === null ? null : boundedText(input.locator, LOCATOR_MAX_LENGTH);
-  const clientId = input.clientId === undefined || input.clientId === null ? null : boundedText(input.clientId, 200);
+  const rawLocator = input.locator ?? null;
+  const rawClientId = input.clientId ?? null;
+  const locator = rawLocator === null ? null : boundedText(rawLocator, LOCATOR_MAX_LENGTH);
+  const clientId = rawClientId === null ? null : boundedText(rawClientId, 200);
   if (title === null || body === null || sourceUrl === null || sourceVersion === null) return null;
   if (!isHttpsUrl(sourceUrl)) return null;
-  if (input.locator !== undefined && input.locator !== null && locator === null) return null;
-  if (input.clientId !== undefined && input.clientId !== null && clientId === null) return null;
+  if (rawLocator !== null && locator === null) return null;
+  if (rawClientId !== null && clientId === null) return null;
   return { clientId, title, body, locator, sourceUrl, sourceVersion };
 };
 

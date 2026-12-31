@@ -29,6 +29,39 @@ const repository = (organizations: OrganizationSummary[]) => {
 const at = "2026-12-28T00:00:00.000Z";
 
 describe("updateOrganizationName", () => {
+  it("allows a viewer to rename when operationVisibility is null", async () => {
+    const { port, updated } = repository([department()]);
+    await expect(
+      updateOrganizationName(
+        { organizationRepository: port },
+        { actor: viewer, organizationId: "org-a", name: "Renamed", operationVisibility: null as never },
+        at,
+      ),
+    ).resolves.toMatchObject({ ok: true, organization: { name: "Renamed" } });
+    expect(updated).toEqual([{ organizationId: "org-a", name: "Renamed", updatedAt: at }]);
+  });
+
+  it("forbids a viewer rename when operationVisibility is absent", async () => {
+    const { port, updated } = repository([department()]);
+    await expect(updateOrganizationName({ organizationRepository: port }, { actor: viewer, organizationId: "org-a", name: "Renamed" }, at)).resolves.toEqual({
+      ok: false,
+      error: "forbidden",
+    });
+    expect(updated).toEqual([]);
+  });
+
+  it("allows an owner to rename when operationVisibility is null", async () => {
+    const { port, updated } = repository([department()]);
+    await expect(
+      updateOrganizationName(
+        { organizationRepository: port },
+        { actor: owner, organizationId: "org-a", name: "Renamed", operationVisibility: null as never },
+        at,
+      ),
+    ).resolves.toMatchObject({ ok: true, organization: { name: "Renamed" } });
+    expect(updated).toEqual([{ organizationId: "org-a", name: "Renamed", updatedAt: at }]);
+  });
+
   it.each([
     [owner, "org-missing", "Renamed", [department()], { ok: false, error: "organization_not_found" }],
     [{ ...member, id: "outsider" }, "org-a", "Renamed", [department()], { ok: false, error: "organization_not_assigned" }],

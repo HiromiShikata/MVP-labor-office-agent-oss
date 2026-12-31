@@ -21,7 +21,7 @@ const validate = (
 };
 export async function createRole(
   repository: RoleRepository,
-  input: { tenantId: string; name: string; scopes: string[]; operations?: RoleOperationGrant[] },
+  input: { tenantId: string; name: string; scopes: string[]; operations?: RoleOperationGrant[] | null },
   _now: () => Date,
   newId: () => string,
 ) {
@@ -30,10 +30,10 @@ export async function createRole(
   if ((await repository.listByTenant(input.tenantId)).some((role) => role.tenantId === input.tenantId && role.name === validated.name))
     return { ok: false as const, error: "role_name_taken" as const };
   const roleId = newId();
-  const role =
-    input.operations === undefined
-      ? { id: roleId, tenantId: input.tenantId, name: validated.name, scopes: validated.scopes }
-      : { id: roleId, tenantId: input.tenantId, name: validated.name, scopes: validated.scopes, operations: validated.operations };
+  const operationsProvided = typeof input.operations === "object";
+  const role = !operationsProvided
+    ? { id: roleId, tenantId: input.tenantId, name: validated.name, scopes: validated.scopes }
+    : { id: roleId, tenantId: input.tenantId, name: validated.name, scopes: validated.scopes, operations: validated.operations };
   await repository.create(role);
   return { ok: true as const, role };
 }

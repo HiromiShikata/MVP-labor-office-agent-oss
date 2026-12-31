@@ -19,6 +19,11 @@ describe("parseEvidenceMaterialInput", () => {
       raw: { title: "就業規則", body: "本文", sourceUrl: "https://example.com/rules", sourceVersion: "2026-12-01" },
       expected: { clientId: null, title: "就業規則", body: "本文", locator: null, sourceUrl: "https://example.com/rules", sourceVersion: "2026-12-01" },
     },
+    {
+      name: "null client and locator values",
+      raw: { ...validInput, clientId: null, locator: null },
+      expected: { ...validInput, clientId: null, locator: null },
+    },
     { name: "a body that is not an object", raw: "text", expected: null },
     { name: "an array", raw: [], expected: null },
     { name: "a blank title", raw: { ...validInput, title: "  " }, expected: null },
@@ -28,6 +33,8 @@ describe("parseEvidenceMaterialInput", () => {
     { name: "a blank source version", raw: { ...validInput, sourceVersion: "" }, expected: null },
     { name: "a client id that is not text", raw: { ...validInput, clientId: 1 }, expected: null },
     { name: "a locator that is not text", raw: { ...validInput, locator: 3 }, expected: null },
+    { name: "a locator blank after trimming", raw: { ...validInput, locator: "   " }, expected: null },
+    { name: "a locator over 200 characters", raw: { ...validInput, locator: "あ".repeat(201) }, expected: null },
   ])("parses $name", ({ raw, expected }) => {
     expect(parseEvidenceMaterialInput(raw)).toEqual(expected);
   });
