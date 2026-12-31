@@ -19,7 +19,7 @@ type D1LikeDatabase = {
 };
 type ImportBody = { rows?: Array<{ line: number; status: string; errors: string[] }>; importedCount?: number; error?: string };
 
-const env = (db: D1LikeDatabase) => ({ DB: db, TENANT_AUTH_ENABLED: "true" }) as never;
+const env = (db: D1LikeDatabase) => ({ DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" }) as never;
 const now = "2026-12-27T00:00:00.000Z";
 const csvOf = (header: string, ...rows: string[]) => [header, ...rows].join("\n");
 const userCsv = (...rows: string[]) => csvOf("name,email,role,organization", ...rows);

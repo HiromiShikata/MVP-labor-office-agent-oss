@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { convertTokensToNeurons, WORKERS_AI_FREE_DAILY_NEURONS } from "../ai/ai-daily-budget";
-import { WORKERS_AI_CONSULTATION_MODEL } from "../ai/workers-ai-consultation-model";
+import { promptInputTokenBound } from "../ai/workers-ai-call-reservation";
+import { CONSULTATION_MAX_INPUT_TOKENS, CONSULTATION_MAX_OUTPUT_TOKENS, WORKERS_AI_CONSULTATION_MODEL } from "../ai/workers-ai-consultation-model";
 import type { ConsultationAnswer } from "../consultation/consultation-answer-generator";
+import { buildConsultationAnswerPrompt } from "../consultation/consultation-answer-prompt";
 import type { ConsultationCreatePorts } from "./consultation-create";
 import { consultationCreate } from "./consultation-create";
 
@@ -224,9 +226,9 @@ describe("consultationCreate", () => {
   });
 
   it("reports a stop below 99 percent of the free allowance as not above 99 percent", async () => {
-    const longInput = { clientId: "c1", subject: "相談", body: "あ".repeat(20000) };
     const { budget } = memoryBudget(9800);
-    const result = await consultationCreate(longInput, ports({ budget }));
+    budget.reserveNeurons = vi.fn(async () => false);
+    const result = await consultationCreate(input, ports({ budget }));
     expect(result).toMatchObject({ outcome: "created", reasons: ["ai_budget_exhausted"], dailyUsageAbove99Percent: false });
   });
 
@@ -352,5 +354,84 @@ describe("consultationCreate", () => {
     expect(result).toMatchObject({ outcome: "created", disposition: "needs_review", reasons: ["evidence_search_failed"], evidenceIds: [], citations: [] });
     expect(taskPorts.generator.generate).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+});
+
+describe("consultationCreate failed generation", () => {
+  it("releases the reserved Workers AI budget when the generator throws", async () => {
+    const reservation = convertTokensToNeurons({
+      model: WORKERS_AI_CONSULTATION_MODEL,
+      inputTokens: promptInputTokenBound(
+        buildConsultationAnswerPrompt({
+          subject: "相談",
+          body: "本文",
+          evidence: [
+            { id: "e1", title: "法令", locator: "1", sourceUrl: "url", body: "本文" },
+            { id: "e2", title: "通達", locator: null, sourceUrl: "url", body: "本文" },
+          ],
+        }),
+      ),
+      outputTokens: CONSULTATION_MAX_OUTPUT_TOKENS,
+    });
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const taskPorts = ports({ generator: { model: WORKERS_AI_CONSULTATION_MODEL, generate: vi.fn().mockRejectedValue(new Error("model down")) } });
+    const result = await consultationCreate({ clientId: "c1", subject: "相談", body: "本文" }, taskPorts);
+    expect(result).toMatchObject({ outcome: "created", reasons: expect.arrayContaining(["invalid_model_output"]) });
+    expect(taskPorts.budget.reserveNeurons).toHaveBeenCalledWith("2026-12-20", reservation, 10000);
+    expect(taskPorts.budget.recordUsedNeurons).toHaveBeenCalledWith("2026-12-20", -reservation);
+    error.mockRestore();
+  });
+});
+
+describe("consultationCreate input size", () => {
+  const inputTokenBoundOf = (subject: string, body: string) => promptInputTokenBound(buildConsultationAnswerPrompt({ subject, body, evidence: [] }));
+  const bodyAtInputTokenLimit = () => {
+    const emptyBound = inputTokenBoundOf("相談", "");
+    const oneCharacterBound = inputTokenBoundOf("相談", "a");
+    const bodyLength = (CONSULTATION_MAX_INPUT_TOKENS - emptyBound) / (oneCharacterBound - emptyBound);
+    if (!Number.isInteger(bodyLength)) throw new Error("The input token bound cannot be reached with unescaped ASCII input");
+    return "a".repeat(bodyLength);
+  };
+
+  it.each([
+    {
+      name: "accepts input exactly at the input token bound",
+      subject: "相談",
+      body: bodyAtInputTokenLimit(),
+      outcome: "created",
+    },
+    {
+      name: "rejects input one byte over the input token bound before any work",
+      subject: "相談",
+      body: `${bodyAtInputTokenLimit()}a`,
+      outcome: "input_too_long",
+    },
+    {
+      name: "rejects multibyte input over the bound while below 8,000 characters",
+      subject: "相談",
+      body: "あ".repeat(Math.floor((CONSULTATION_MAX_INPUT_TOKENS - inputTokenBoundOf("相談", "")) / 3) + 1),
+      outcome: "input_too_long",
+    },
+    {
+      name: "accepts multibyte input within the bound",
+      subject: "相談",
+      body: "あ".repeat(1000),
+      outcome: "created",
+    },
+  ])("$name", async ({ subject, body, outcome }) => {
+    const articleProposer = { propose: vi.fn().mockResolvedValue({ articles: [] }) };
+    const taskPorts = ports({ articleProposer });
+    const result = await consultationCreate({ clientId: "c1", subject, body }, taskPorts);
+    expect(result.outcome).toBe(outcome);
+    expect(taskPorts.generator.generate).toHaveBeenCalledTimes(outcome === "created" ? 1 : 0);
+    expect(taskPorts.budget.reserveNeurons).toHaveBeenCalledTimes(outcome === "created" ? 2 : 0);
+    if (outcome === "input_too_long") {
+      expect(taskPorts.evidence.search).not.toHaveBeenCalled();
+      expect(articleProposer.propose).not.toHaveBeenCalled();
+      expect(taskPorts.repository.create).not.toHaveBeenCalled();
+      expect(taskPorts.repository.createMessage).not.toHaveBeenCalled();
+      expect(taskPorts.repository.createAnswer).not.toHaveBeenCalled();
+      expect(taskPorts.repository.createAgentRun).not.toHaveBeenCalled();
+    }
   });
 });

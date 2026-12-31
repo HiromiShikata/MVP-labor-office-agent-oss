@@ -67,6 +67,12 @@ function createDatabase(initial?: {
       },
       async first<T>() {
         if (sql.includes("FROM consents")) return (state.consents.find((row) => row.client_id === parameters[0]) ?? null) as T | null;
+        if (sql.includes("INSERT INTO ai_usage") && sql.includes("RETURNING neurons")) {
+          const [, reserved, , limit] = parameters as number[];
+          if (state.usage + reserved > limit) return null as T | null;
+          state.usage += reserved;
+          return { neurons: state.usage } as T;
+        }
         if (sql.includes("FROM ai_usage")) return (state.usage ? { neurons: state.usage } : null) as T | null;
         if (sql.includes("FROM consultations WHERE id")) return (state.consultations.find((row) => row.id === parameters[0]) ?? null) as T | null;
         if (sql.includes("FROM answers WHERE consultation_id")) return (state.answers.find((row) => row.consultation_id === parameters[0]) ?? null) as T | null;

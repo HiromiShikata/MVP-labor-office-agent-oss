@@ -61,7 +61,7 @@ const login = async (db: D1DatabaseLike) => {
   const response = await app.request(
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "user@example.test", password: "password" }) },
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -79,14 +79,18 @@ describe("tenant data retention routes", () => {
   });
 
   it("returns unauthorized without a session when enabled", async () => {
-    const response = await app.request("/api/tenant/data-export", undefined, { TENANT_AUTH_ENABLED: "true" } as never);
+    const response = await app.request("/api/tenant/data-export", undefined, { TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never);
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: "unauthorized" });
   });
 
   it.each(["SuperAdmin", null] as const)("forbids a %s user", async (role) => {
     const { database, db } = await seed(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(), role);
-    const response = await app.request("/api/tenant/data-export", { headers: { cookie: await login(db) } }, { DB: db, TENANT_AUTH_ENABLED: "true" } as never);
+    const response = await app.request("/api/tenant/data-export", { headers: { cookie: await login(db) } }, {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    } as never);
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: "forbidden" });
     database.close();
@@ -98,7 +102,11 @@ describe("tenant data retention routes", () => {
     database.exec("PRAGMA foreign_keys = OFF");
     database.prepare("DELETE FROM tenants WHERE id=?").run("tenant-a");
 
-    const response = await app.request("/api/tenant/data-export", { headers: { cookie } }, { DB: db, TENANT_AUTH_ENABLED: "true" } as never);
+    const response = await app.request("/api/tenant/data-export", { headers: { cookie } }, {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    } as never);
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({ error: "not_found" });
     database.close();
@@ -111,7 +119,11 @@ describe("tenant data retention routes", () => {
     const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     try {
-      const response = await app.request("/api/tenant/data-export", { headers: { cookie } }, { DB: failingDb, TENANT_AUTH_ENABLED: "true" } as never);
+      const response = await app.request("/api/tenant/data-export", { headers: { cookie } }, {
+        DB: failingDb,
+        TENANT_AUTH_ENABLED: "true",
+        CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      } as never);
       expect(response.status).toBe(500);
       await expect(response.json()).resolves.toEqual({ error: "audit_write_failed" });
       expect(consoleError).toHaveBeenCalled();
@@ -127,7 +139,11 @@ describe("tenant data retention routes", () => {
     ["due", new Date(Date.now() - 91 * 24 * 60 * 60 * 1000).toISOString(), 409, "export_unavailable"],
   ] as const)("handles an Owner whose contract is %s", async (_window, contractEndedAt, status, error) => {
     const { database, db } = await seed(contractEndedAt);
-    const response = await app.request("/api/tenant/data-export", { headers: { cookie: await login(db) } }, { DB: db, TENANT_AUTH_ENABLED: "true" } as never);
+    const response = await app.request("/api/tenant/data-export", { headers: { cookie: await login(db) } }, {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    } as never);
     expect(response.status).toBe(status);
     if (error) await expect(response.json()).resolves.toEqual({ error });
     if (status === 200) {

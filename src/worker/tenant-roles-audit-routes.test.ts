@@ -52,7 +52,7 @@ const createD1Database = (database: SqliteDatabase): D1LikeDatabase => {
     },
   };
 };
-const env = (db: D1LikeDatabase) => ({ DB: db, TENANT_AUTH_ENABLED: "true" }) as never;
+const env = (db: D1LikeDatabase) => ({ DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" }) as never;
 const flagOff = { TENANT_AUTH_ENABLED: "false", BASIC_AUTH_USERNAME: "office", BASIC_AUTH_PASSWORD: "secret" } as never;
 const seed = async () => {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });

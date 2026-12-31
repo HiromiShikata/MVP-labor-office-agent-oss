@@ -55,7 +55,7 @@ const makeD1 = (database: Sqlite): D1 => ({
   },
 });
 
-const env = (db: D1) => ({ DB: db, TENANT_AUTH_ENABLED: "true" }) as never;
+const env = (db: D1) => ({ DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" }) as never;
 const request = (db: D1, cookie: string, path: string, method: string, body?: unknown) =>
   app.request(
     path,

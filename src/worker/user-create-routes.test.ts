@@ -80,7 +80,7 @@ const login = async (db: D1, email: string) => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, password: "password" }),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -92,7 +92,7 @@ const request = (db: D1, cookie: string, path: string, method: string, body?: un
       headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
   );
 
 describe("user creation routes", { timeout: 120000 }, () => {
@@ -159,5 +159,47 @@ describe("user creation routes", { timeout: 120000 }, () => {
     expect(error.mock.calls.flat().join(" ")).not.toContain(body.initialPassword);
     log.mockRestore();
     error.mockRestore();
+  });
+});
+
+describe("user creation grants only scopes the creating user holds", { timeout: 120000 }, () => {
+  const seedRoles = (database: Sqlite) => {
+    database.exec(`
+      INSERT INTO roles(id,tenant_id,name,created_at) VALUES ('role-admin','tenant-a','Admin','2026-12-27T00:00:00.000Z'),('role-payroll','tenant-a','Payroll','2026-12-27T00:00:00.000Z');
+      INSERT INTO role_scopes(role_id,scope) VALUES ('role-admin','user-and-role'),('role-payroll','procedure');
+    `);
+  };
+  const newUserCount = (database: Sqlite) => (database.prepare("SELECT COUNT(*) AS n FROM users WHERE email=?").get("new@example.com") as { n: number }).n;
+  const newUserRoleCount = (database: Sqlite) =>
+    (database.prepare("SELECT COUNT(*) AS n FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE email=?)").get("new@example.com") as { n: number }).n;
+  const createBody = { name: "New Staff", email: "new@example.com", roleIds: ["role-payroll"] };
+
+  it("refuses 403 and creates no user row when the creator lacks the granted role's scope", async () => {
+    const { database, db } = await seed();
+    seedRoles(database);
+    database.prepare("INSERT INTO user_roles(user_id,role_id) VALUES (?,?)").run("staff-a", "role-admin");
+    const response = await request(db, await login(db, "staff@example.com"), "/api/users", "POST", createBody);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "scope_not_granted" });
+    expect(newUserCount(database)).toBe(0);
+    expect(newUserRoleCount(database)).toBe(0);
+  });
+
+  it("creates the user when the creator holds every scope of the granted role", async () => {
+    const { database, db } = await seed();
+    seedRoles(database);
+    database.prepare("INSERT INTO user_roles(user_id,role_id) VALUES (?,?),(?,?)").run("staff-a", "role-admin", "staff-a", "role-payroll");
+    const response = await request(db, await login(db, "staff@example.com"), "/api/users", "POST", createBody);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ user: { email: "new@example.com", roleIds: ["role-payroll"] } });
+    expect(newUserCount(database)).toBe(1);
+  });
+
+  it("keeps Owner able to grant any role", async () => {
+    const { database, db } = await seed();
+    seedRoles(database);
+    const response = await request(db, await login(db, "owner@example.com"), "/api/users", "POST", createBody);
+    expect(response.status).toBe(201);
+    expect(newUserCount(database)).toBe(1);
   });
 });

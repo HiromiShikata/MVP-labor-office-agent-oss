@@ -68,7 +68,7 @@ const login = async (db: D1LikeDatabase, email: string) => {
   const response = await app.request(
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "password" }) },
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -81,7 +81,7 @@ const request = (db: D1LikeDatabase, cookie: string, path: string, method: strin
       headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
   );
 
 describe("tenant audit recording", () => {
@@ -109,7 +109,7 @@ describe("tenant audit recording", () => {
     const failed = await app.request(
       "/api/auth/login",
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "owner@example.com", password: "wrong" }) },
-      { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+      { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
     );
     expect(failed.status).toBe(401);
     const cookie = await login(db, "owner@example.com");
