@@ -30,8 +30,8 @@ export function App() {
         return response.json() as Promise<AuthenticatedPrincipal>;
       })
       .then((principal) => {
-        if (!["office", "client", "Owner", "SuperAdmin"].includes(principal.role)) throw new Error("Unknown principal role");
-        if (principal.role === "client" && (window.location.pathname === "/" || window.location.pathname.startsWith("/admin"))) {
+        if (principal.role !== null && !["office", "client", "Owner", "SuperAdmin"].includes(principal.role)) throw new Error("Unknown principal role");
+        if (isClientCompanyPrincipal(principal) && (window.location.pathname === "/" || window.location.pathname.startsWith("/admin"))) {
           window.location.replace("/portal/consultations");
           return;
         }
@@ -83,5 +83,9 @@ export function App() {
   ) : (
     <ConsultationListPage />
   );
-  return <AppShell navigation={principal?.role === "client" ? "client" : "office"}>{page}</AppShell>;
+  return <AppShell navigation={principal && isClientCompanyPrincipal(principal) ? "client" : "office"}>{page}</AppShell>;
+}
+
+function isClientCompanyPrincipal(principal: AuthenticatedPrincipal): boolean {
+  return principal.role === "client" || typeof principal.clientId === "string";
 }
