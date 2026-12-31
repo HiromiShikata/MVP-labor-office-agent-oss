@@ -3,16 +3,26 @@ export type ConsultationRecord = {
   id: string;
   clientId: string;
   subject: string;
+  question?: string;
   status: string;
   createdAt: string;
   updatedAt?: string;
   disposition?: string;
   reasons?: string[];
+  clientName?: string;
+  topic?: string;
 };
 export type ConsultationAnswerRecord = { body: string; confidence: number; disposition: string; approvedBy: string | null };
-export type EvidenceRecord = EvidenceForAnswer & { sourceUrl: string };
+export type EvidenceRecord = Omit<EvidenceForAnswer, "body"> & {
+  sourceUrl: string;
+  kind?: "law" | "guidance";
+  body?: string;
+  sourceVersion?: string;
+  effectiveOn?: string | null;
+};
+export type ConsultationEvidenceRecord = EvidenceForAnswer & { sourceUrl: string };
 export type ConsultationRepository = {
-  findEvidence(query: string): Promise<EvidenceRecord[]>;
+  findEvidence(query: string): Promise<ConsultationEvidenceRecord[]>;
   findUsage(day: string): Promise<number>;
   recordUsage(day: string, neurons: number): Promise<void>;
   create(record: {
@@ -24,6 +34,7 @@ export type ConsultationRepository = {
     updatedAt: string;
     disposition: string;
     reasons: string[];
+    topic?: string;
   }): Promise<void>;
   createMessage(record: { id: string; consultationId: string; body: string; createdAt: string }): Promise<void>;
   createAnswer(record: {
@@ -39,16 +50,18 @@ export type ConsultationRepository = {
     id: string;
     consultationId: string;
     evidenceIds: string[];
-    confidence: number;
+    confidence: number | null;
     decision: string;
     model: string;
+    task?: string;
     createdAt: string;
   }): Promise<void>;
   list(clientId: string | null, status: string | null): Promise<ConsultationRecord[]>;
   find(id: string): Promise<ConsultationRecord | null>;
   findAnswer(id: string): Promise<ConsultationAnswerRecord | null>;
+  updateAnswerBody?: (id: string, body: string) => Promise<void>;
   findAgentEvidenceIds(id: string): Promise<string[]>;
-  findEvidenceByIds(ids: string[]): Promise<Array<Pick<EvidenceRecord, "id" | "title" | "locator" | "sourceUrl">>>;
+  findEvidenceByIds(ids: string[]): Promise<Array<Pick<EvidenceRecord, "id" | "title" | "locator" | "sourceUrl"> & { body?: string }>>;
   approve(id: string, timestamp: string): Promise<void>;
   requestReview(id: string, timestamp: string): Promise<void>;
 };

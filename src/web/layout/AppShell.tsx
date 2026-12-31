@@ -1,0 +1,94 @@
+import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
+import { Icon, type IconName } from "../components/ui/icon";
+import { adminCollections, portalItems } from "../navigation/navigation";
+
+const navigationIcons: Record<string, IconName> = {
+  consultations: "consultations",
+  procedures: "procedures",
+  clients: "clients",
+  subsidies: "subsidies",
+  evidence: "evidence",
+  employees: "employees",
+};
+type AppShellProperties = { children: ReactNode };
+const weekdayLabels = ["日", "月", "火", "水", "木", "金", "土"];
+const formatToday = (date: Date) => `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日（${weekdayLabels[date.getDay()]}）`;
+export function AppShell({ children }: AppShellProperties) {
+  const [role, setRole] = useState<"office" | "client">(() => {
+    const path = window.location.pathname;
+    return path === "/portal" || path.startsWith("/portal/") ? "client" : "office";
+  });
+  const [navigationOpen, setNavigationOpen] = useState(false);
+  const [wide, setWide] = useState<boolean | undefined>(() => (window.matchMedia ? window.matchMedia("(min-width: 768px)").matches : undefined));
+  useEffect(() => {
+    if (!window.matchMedia) return;
+    const media = window.matchMedia("(min-width: 768px)");
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener?.("change", update);
+    return () => media.removeEventListener?.("change", update);
+  }, []);
+  useEffect(() => {
+    fetch("/api/me")
+      .then((response) => (response.ok ? (response.json() as Promise<{ role: "office" | "client" }>) : Promise.reject()))
+      .then((principal) => setRole(principal.role === "client" ? "client" : "office"))
+      .catch(() => undefined);
+  }, []);
+  const items = role === "office" ? adminCollections : portalItems;
+  const currentPath = window.location.pathname;
+  const navigationLink = (item: (typeof items)[number], className: string) => (
+    <a
+      aria-current={
+        currentPath === item.path || currentPath.startsWith(`${item.path}/`) || (currentPath === "/" && item.path === "/admin/consultations")
+          ? "page"
+          : undefined
+      }
+      className={`${className} flex h-8 items-center gap-2 rounded-md px-2 hover:bg-[var(--color-secondary)] aria-[current=page]:bg-[var(--color-accent)] aria-[current=page]:text-[var(--color-accent-foreground)]`}
+      href={item.path}
+      key={item.key}
+    >
+      <Icon name={navigationIcons[item.key]} />
+      {item.label}
+    </a>
+  );
+  const sidebarVisible = wide !== false && !(wide === true && navigationOpen);
+  return (
+    <div className="min-h-screen">
+      {sidebarVisible ? (
+        <aside className="fixed inset-y-0 left-0 w-[256px] border-r border-[var(--color-border)] bg-[var(--color-sidebar)] pt-6">
+          <strong className="flex h-6 items-center gap-2 px-5 text-base font-semibold">
+            <Icon name="clients" className="size-6" />
+            労務アシスト
+          </strong>
+          <p className="mt-6 px-5 text-[var(--color-muted-foreground)]">{role === "office" ? "社労士事務所" : "顧問先ポータル"}</p>
+          <nav className="mt-[17px] px-2">{items.map((item) => navigationLink(item, ""))}</nav>
+        </aside>
+      ) : null}
+      <main className={sidebarVisible ? "md:ml-[256px]" : ""}>
+        <header className="flex h-16 items-center justify-between border-b border-[var(--color-border)] bg-[var(--color-card)] px-4 md:px-6">
+          <button
+            aria-expanded={navigationOpen}
+            aria-label="メニュー"
+            type="button"
+            className="flex size-7 items-center justify-center rounded-lg border border-[var(--color-border)]"
+            onClick={() => setNavigationOpen((open) => !open)}
+          >
+            <Icon name="menu" />
+          </button>
+          {wide !== true ? <span className="sr-only">{role === "office" ? "社労士事務所" : "顧問先ポータル"}</span> : null}
+          <span className="text-[var(--color-muted-foreground)]">{formatToday(new Date())}</span>
+        </header>
+        {wide !== true && navigationOpen ? (
+          <div role="dialog" className="fixed inset-0 z-20 bg-[var(--color-card)] p-5">
+            <button aria-label="メニューを閉じる" type="button" onClick={() => setNavigationOpen(false)}>
+              閉じる
+            </button>
+            <nav className="mt-5 space-y-2">{items.map((item) => navigationLink(item, "p-2"))}</nav>
+          </div>
+        ) : null}
+        <div className="mx-auto max-w-[1100px] p-4 md:p-6">{children}</div>
+      </main>
+    </div>
+  );
+}

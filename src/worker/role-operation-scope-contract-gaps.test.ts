@@ -12,6 +12,15 @@ const error = async (response: Response, status: number, code: string) => {
 };
 
 describe("role operation scope contract gaps", { timeout: 120000 }, () => {
+  it.each([
+    { path: "/api/clients", body: { name: "Client", prefecture: "千葉県", municipality: "千葉市", industry: "業種", employeeBand: "1-10" } },
+    { path: "/api/procedures/procedure-1/answer", body: { answers: {} } },
+  ])("requires a session and a permission for mutating $path", async ({ path, body }) => {
+    const fixture = await seed();
+    await error(await request(fixture.db, "", path, "POST", body), 401, "unauthorized");
+    await error(await request(fixture.db, session("No role"), path, "POST", body), 403, "forbidden");
+  });
+
   it.each(["/api/users/target-hidden/organizations", "/api/users/target-hidden/organization-views"])(
     "refuses an invisible target for %s and preserves rows",
     async (path) => {

@@ -68,4 +68,15 @@ describe("judgeGeneratedConsultationAnswer", () => {
     expect(result.disposition).toBe("needs_review");
     expect(result.reasons).toEqual(["forbidden_category"]);
   });
+
+  it("normalizes topic without changing disposition", () => {
+    const result = judgeGeneratedConsultationAnswer({
+      answer: { ...answer(), topic: "未定義の分類" } as ConsultationAnswer,
+      subject: "相談",
+      body: "本文",
+      evidence,
+    });
+    expect((result.answer as ConsultationAnswer & { topic?: string }).topic).toBe("その他");
+    expect(result.disposition).toBe("auto_answered");
+  });
 });

@@ -8,3 +8,4 @@ dist
 *.key
 *.jks
 *.keystore
+test-results/

@@ -32,6 +32,7 @@ const expectedTables = [
   "answers",
   "agent_runs",
   "procedure_cases",
+  "procedure_questions",
   "deadlines",
   "application_drafts",
   "subsidy_candidates",
@@ -94,6 +95,10 @@ const tenantRowCountQueries: Record<string, { sql: string; values: (tenantId: st
   },
   procedure_cases: {
     sql: "SELECT COUNT(*) AS count FROM procedure_cases JOIN clients ON clients.id=procedure_cases.client_id WHERE clients.tenant_id=?",
+    values: (tenantId) => [tenantId],
+  },
+  procedure_questions: {
+    sql: "SELECT COUNT(*) AS count FROM procedure_questions JOIN procedure_cases ON procedure_cases.id=procedure_questions.procedure_case_id JOIN clients ON clients.id=procedure_cases.client_id WHERE clients.tenant_id=?",
     values: (tenantId) => [tenantId],
   },
   deadlines: {
@@ -164,6 +169,8 @@ const migrated = () => {
     INSERT INTO consultation_messages(id,consultation_id,sender_role,body,created_at) VALUES ('message-a','consultation-a','user','A','2026-01-01T00:00:00.000Z'),('message-b','consultation-b','user','B','2026-01-01T00:00:00.000Z');
     INSERT INTO answers(id,consultation_id,body,confidence,disposition,created_at) VALUES ('answer-a','consultation-a','A',1,'answer','2026-01-01T00:00:00.000Z'),('answer-b','consultation-b','B',1,'answer','2026-01-01T00:00:00.000Z');
     INSERT INTO work_rules(id,client_id,version,effective_on,source_name,extracted_text) VALUES ('rule-a','client-a','1','2026-01-01','source','A'),('rule-b','client-b','1','2026-01-01','source','B');
+    INSERT INTO procedure_cases(id,client_id,kind,status,created_at) VALUES ('question-case-a','client-a','social_insurance_acquisition','collecting_info','2026-01-01T00:00:00.000Z'),('question-case-b','client-b','social_insurance_acquisition','collecting_info','2026-01-01T00:00:00.000Z');
+    INSERT INTO procedure_questions(id,procedure_case_id,field_key,question,created_at) VALUES ('question-a','question-case-a','address','A','2026-01-01T00:00:00.000Z'),('question-b','question-case-b','address','B','2026-01-01T00:00:00.000Z');
     INSERT INTO procedure_cases(id,client_id,employee_id,kind,status,created_at) VALUES ('case-a','client-a','employee-a','hire','open','2026-01-01T00:00:00.000Z'),('case-b','client-b','employee-b','hire','open','2026-01-01T00:00:00.000Z');
     INSERT INTO deadlines(id,procedure_case_id,due_on,status) VALUES ('deadline-a','case-a','2026-02-01','open'),('deadline-b','case-b','2026-02-01','open');
     INSERT INTO application_drafts(id,procedure_case_id,schema_version,payload_json,validation_json,status) VALUES ('draft-a','case-a','1','{}','{}','drafted'),('draft-b','case-b','1','{}','{}','drafted');
@@ -192,6 +199,7 @@ describe("D1TenantDataRepository", () => {
       { id: "user-a", tenant_id: "tenant-a", email: "a@example.test", role: "Owner", created_at: "2026-01-01T00:00:00.000Z" },
     ]);
     expect(data.tables.clients).toEqual([expect.objectContaining({ id: "client-a", tenant_id: "tenant-a" })]);
+    expect(data.tables.procedure_questions).toEqual([expect.objectContaining({ id: "question-a", procedure_case_id: "question-case-a" })]);
     database.close();
   });
 

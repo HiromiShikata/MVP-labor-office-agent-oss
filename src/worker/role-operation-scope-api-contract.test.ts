@@ -344,6 +344,27 @@ describe("role operation scope API contract", { timeout: 120000 }, () => {
     }
     expect(failures).toEqual([]);
   });
+
+  it("returns SSO route failures and persists role create/update values", async () => {
+    const { database, db } = await seed();
+    const owner = await login(db, "owner@example.com");
+
+    const start = await request(db, owner, "/api/auth/sso/start?tenantId=tenant-a", "GET");
+    expect(start.status).toBe(404);
+    await expect(start.json()).resolves.toEqual({ error: "sso_not_configured" });
+    const callback = await request(db, owner, "/api/auth/sso/callback?state=missing&code=code", "GET");
+    expect(callback.status).toBe(400);
+    await expect(callback.json()).resolves.toEqual({ error: "state_invalid" });
+
+    const created = await request(db, owner, "/api/roles", "POST", { name: "Contract role", scopes: ["user-and-role"] });
+    expect(created.status).toBe(201);
+    const createdBody = (await created.json()) as { role: { id: string; name: string; scopes: string[] } };
+    expect(createdBody.role).toMatchObject({ name: "Contract role", scopes: ["user-and-role"] });
+    const updated = await request(db, owner, `/api/roles/${createdBody.role.id}`, "PUT", { name: "Updated contract role", scopes: [] });
+    expect(updated.status).toBe(200);
+    await expect(updated.json()).resolves.toMatchObject({ role: { id: createdBody.role.id, name: "Updated contract role", scopes: [] } });
+    expect(database.prepare("SELECT name FROM roles WHERE id=?").get(createdBody.role.id)).toEqual({ name: "Updated contract role" });
+  });
 });
 
 const databaseInsertOtherTenantRole = async (db: D1) => {

@@ -1,0 +1,120 @@
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { App } from "./app";
+
+describe("App client route protection", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("redirects a client opening an admin route to the portal without rendering an admin page", async () => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    const replace = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/admin/consultations", replace } });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ role: "client", clientId: "client-1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<App />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
+    expect(fetchMock).toHaveBeenCalledWith("/api/me");
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringMatching("/api/consultations"), expect.anything());
+  });
+
+  it("redirects a client opening the root route to the portal", async () => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    const replace = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/", replace } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ role: "client", clientId: "client-1" }), { status: 200 })),
+    );
+    render(<App />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
+  });
+
+  it("renders the consultation route when principal lookup fails", async () => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/admin/consultations", search: "", replace: vi.fn() } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Promise.reject(new Error("offline"))),
+    );
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "相談", level: 1 })).toBeTruthy();
+  });
+});
+
+const screenPaths = [
+  "/",
+  "/admin/consultations",
+  "/admin/consultations/example",
+  "/admin/procedures",
+  "/admin/procedures/example",
+  "/admin/clients",
+  "/admin/clients/example",
+  "/admin/subsidies",
+  "/admin/evidence",
+  "/portal/consultations",
+  "/portal/consultations/example",
+  "/portal/employees",
+  "/portal/procedures",
+  "/portal/procedures/example",
+];
+
+describe("App web screens flag", () => {
+  afterEach(() => {
+    cleanup();
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it.each(["", "false"])("gates principal requests and client redirects when the flag is %s", async (flag) => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", flag);
+    const replace = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/", search: "", replace } });
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ role: "client", clientId: "client-1" }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const view = render(<App />);
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/me");
+    expect(await view.findByRole("heading", { name: "公開前です", level: 1 })).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it.each([undefined, "", "false", "TRUE"])("shows a preparation notice for flag %s on every screen path", async (flag) => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", flag);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ role: "office" }), { status: 200 })),
+    );
+
+    for (const path of screenPaths) {
+      Object.defineProperty(window, "location", { configurable: true, value: { pathname: path, search: "", replace: vi.fn() } });
+      const view = render(<App />);
+      const notice = await view.findByText(/公開前|準備中/);
+      for (let element: HTMLElement | null = notice; element; element = element.parentElement) {
+        expect(element.hidden).toBe(false);
+        expect(getComputedStyle(element).display).not.toBe("none");
+        expect(getComputedStyle(element).visibility).not.toBe("hidden");
+        expect(getComputedStyle(element).opacity).not.toBe("0");
+      }
+      const pageHeadings = view.queryAllByRole("heading").filter((heading) => !/公開前|準備中/.test(heading.textContent ?? ""));
+      expect(pageHeadings, `screen heading rendered at ${path}`).toHaveLength(0);
+      view.unmount();
+    }
+  });
+
+  it.each([
+    ["/admin/consultations", "相談"],
+    ["/admin/clients", "顧問先"],
+  ])("renders the current screen at %s when enabled", async (path, heading) => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: path, search: "", replace: vi.fn() } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ role: "office" }), { status: 200 })),
+    );
+    const view = render(<App />);
+    expect(await view.findByRole("heading", { name: heading, level: 1 })).toBeTruthy();
+  });
+});

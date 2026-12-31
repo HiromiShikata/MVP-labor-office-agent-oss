@@ -60,6 +60,8 @@ jobs:
         run: npx tsx scripts/deploy/cli.ts resolve-settings >> "$GITHUB_OUTPUT"
       - name: Dry-run deploy
         if: steps.mode.outputs.mode == 'dry-run'
+        env:
+          VITE_WEB_SCREENS_ENABLED: "true"
         run: npx wrangler deploy --dry-run --outdir dist
       - name: Check required secrets
         if: steps.mode.outputs.mode == 'production'
@@ -124,6 +126,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           TENANT_AUTH_ENABLED: ${{ steps.settings.outputs.tenant_auth_enabled }}
           CUSTOM_ROUTE: ${{ steps.settings.outputs.custom_route }}
+          VITE_WEB_SCREENS_ENABLED: "true"
         run: |
           deploy_args=(--var "TENANT_AUTH_ENABLED:${TENANT_AUTH_ENABLED}")
           if [ -n "$CUSTOM_ROUTE" ]; then deploy_args+=(--domains "$CUSTOM_ROUTE"); fi
