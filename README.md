@@ -80,7 +80,7 @@ Actions タブで `Manual production deploy` を選び、`Run workflow` から�
 - `BASIC_AUTH_USERNAME`
 - `BASIC_AUTH_PASSWORD`
 
-次の repository variables は任意です。`TENANT_AUTH_ENABLED` は `true` または `false`、`CUSTOM_ROUTE` は bare hostname を指定します。workflow input が variable より優先されます。`SSO_SECRET_KEY` は tenant 認証が ON のときだけ Worker に登録します。アプリは `SSO_SECRET_KEY` だけを読むため、これだけを必須にします。既存の `BASIC_AUTH_*` など、これら以外の Worker secret には触れません。
+次の repository variables は任意です。`TENANT_AUTH_ENABLED` は `true` または `false`、`CUSTOM_ROUTE` は bare hostname を指定します。workflow input が variable より優先されます。tenant 認証が ON のときは、`SSO_SECRET_KEY`、`STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`、`SES_ACCESS_KEY_ID`、`SES_SECRET_ACCESS_KEY` の5つが必須で、Worker に登録されます。`BASIC_AUTH_USERNAME` と `BASIC_AUTH_PASSWORD` はデプロイ後のヘルスチェックで使用します。その他の Worker secret には触れません。
 
 ### Rollback
 
