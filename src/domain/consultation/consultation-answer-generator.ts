@@ -1,4 +1,4 @@
-export type EvidenceForAnswer = { id: string; title: string; locator: string | null; body: string };
+export type EvidenceForAnswer = { id: string; title: string; locator: string | null; sourceUrl?: string; body: string };
 export type ConsultationAnswer = {
   body: string;
   confidence: number;

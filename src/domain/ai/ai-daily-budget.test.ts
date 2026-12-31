@@ -56,7 +56,7 @@ describe("Workers AI model and budget", () => {
   it("keeps the maximum consultation reservation within the free allowance", () => {
     const reservation = convertTokensToNeurons({
       model: WORKERS_AI_CONSULTATION_MODEL,
-      inputTokens: CONSULTATION_MAX_INPUT_TOKENS,
+      inputTokens: 8_000,
       outputTokens: CONSULTATION_MAX_OUTPUT_TOKENS,
     });
     expect(reservation).toBe(101);

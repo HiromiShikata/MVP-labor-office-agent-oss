@@ -78,8 +78,10 @@ import { type ClientCompanyUserScope, resolveClientCompanyUserScope } from "../d
 import { isClientCompanyUserRouteAllowed } from "../domain/user/client-company-user-routes";
 import type { User } from "../domain/user/user";
 import { clientImportHandler } from "./client-import-handler";
+import { credentialAttemptRejection, type RateLimitBinding } from "./credential-attempt-limit";
 import { organizationCreateHandler, organizationFindHandler, organizationListHandler, organizationUpdateHandler } from "./organization-handlers";
 import { organizationImportHandler } from "./organization-import-handler";
+import { requestBodySizeRejection } from "./request-body-limit";
 import { tenantCreateHandler, tenantListHandler } from "./tenant-handlers";
 import { tenantSettingsGetHandler, tenantSettingsUpdateHandler } from "./tenant-settings-handler";
 import { userCreateHandler } from "./user-create-handler";
@@ -95,6 +97,10 @@ type Env = {
   CLIENT_CREDENTIALS?: string;
   TENANT_AUTH_ENABLED?: string;
   SSO_SECRET_KEY?: string;
+  CREDENTIAL_ATTEMPT_LIMIT?: string;
+  LOGIN_PAIR_RATE_LIMITER?: RateLimitBinding;
+  LOGIN_IP_RATE_LIMITER?: RateLimitBinding;
+  SSO_START_IP_RATE_LIMITER?: RateLimitBinding;
 };
 const notice = {
   purpose: "労務相談への回答、入退社等の手続き案の作成、期限管理、根拠資料の表示およびAI品質評価のために利用します。",
@@ -466,6 +472,19 @@ const routePattern = (method: string, path: string) => {
   return `${method} ${path}`;
 };
 app.use("/*", async (c, next) => {
+  const bodyRejection = await requestBodySizeRejection(c.req.raw);
+  if (bodyRejection) return bodyRejection;
+  if (isTenantAuthEnabled(c.env)) {
+    const attemptRejection = await credentialAttemptRejection(c.req.raw, {
+      env: c.env,
+      bindings: {
+        LOGIN_PAIR_RATE_LIMITER: c.env.LOGIN_PAIR_RATE_LIMITER,
+        LOGIN_IP_RATE_LIMITER: c.env.LOGIN_IP_RATE_LIMITER,
+        SSO_START_IP_RATE_LIMITER: c.env.SSO_START_IP_RATE_LIMITER,
+      },
+    });
+    if (attemptRejection) return attemptRejection;
+  }
   if (isTenantAuthEnabled(c.env)) {
     const path = new URL(c.req.url).pathname;
     if (path === "/health" || path === "/api/notice" || (path.startsWith("/api/auth/") && path !== "/api/auth/me")) {
@@ -787,6 +806,7 @@ app.post("/api/consultations", async (c) => {
     modelEvaluationRecord: MODEL_EVALUATION_RECORD,
   });
   if (result.outcome === "consent_required") return jsonError("consent_required", 403);
+  if (result.outcome === "input_too_long") return jsonError("input_too_long", 400);
   const response = {
     consultationId: result.consultationId,
     evidenceIds: result.evidenceIds,

@@ -10,3 +10,24 @@ database_name = "labor-office-agent-mvp"
 database_id = "__DB_ID__"
 [ai]
 binding = "AI"
+
+[[ratelimits]]
+name = "LOGIN_PAIR_RATE_LIMITER"
+namespace_id = "9600101"
+[ratelimits.simple]
+limit = 10
+period = 60
+
+[[ratelimits]]
+name = "LOGIN_IP_RATE_LIMITER"
+namespace_id = "9600102"
+[ratelimits.simple]
+limit = 60
+period = 60
+
+[[ratelimits]]
+name = "SSO_START_IP_RATE_LIMITER"
+namespace_id = "9600103"
+[ratelimits.simple]
+limit = 60
+period = 60

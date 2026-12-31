@@ -94,7 +94,7 @@ const postLogin = (db: D1, email: string, password: string) =>
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, password }),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
   );
 const login = async (db: D1, email: string) => {
   const response = await postLogin(db, email, "password");

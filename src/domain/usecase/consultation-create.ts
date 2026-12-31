@@ -1,7 +1,7 @@
 import { convertTokensToNeurons, WORKERS_AI_FREE_DAILY_NEURONS } from "../ai/ai-daily-budget";
 import { judgeModelEvaluationGate, type ModelEvaluationRecord } from "../ai/model-evaluation-record";
-import { reservedNeuronsForPrompt } from "../ai/workers-ai-call-reservation";
-import { WORKERS_AI_CONSULTATION_MODEL } from "../ai/workers-ai-consultation-model";
+import { promptInputTokenBound, reservedNeuronsForPrompt } from "../ai/workers-ai-call-reservation";
+import { CONSULTATION_MAX_INPUT_TOKENS, WORKERS_AI_CONSULTATION_MODEL } from "../ai/workers-ai-consultation-model";
 import type { ArticleProposal } from "../consultation/article-proposal";
 import { buildArticleProposalPrompt } from "../consultation/article-proposal";
 import type { ConsultationAnswer, ConsultationAnswerGenerator } from "../consultation/consultation-answer-generator";
@@ -25,7 +25,8 @@ export type ConsultationCreateResult =
       citations: Array<{ evidenceId: string; title: string; locator: string | null; sourceUrl: string; lawDisplayName: string; articleNumber: string }>;
       evidenceIds: string[];
     }
-  | { outcome: "consent_required" };
+  | { outcome: "consent_required" }
+  | { outcome: "input_too_long" };
 
 export type ConsultationCreatePorts = {
   repository: ConsultationRepository;
@@ -58,6 +59,9 @@ export async function consultationCreate(
 ): Promise<ConsultationCreateResult> {
   const consent = await ports.consent.findLatest(input.clientId);
   if (!consent || consent.noticeVersion !== ports.noticeVersion) return { outcome: "consent_required" };
+  if (promptInputTokenBound(buildConsultationAnswerPrompt({ subject: input.subject, body: input.body, evidence: [] })) > CONSULTATION_MAX_INPUT_TOKENS) {
+    return { outcome: "input_too_long" };
+  }
   const consultationId = ports.createId();
   const timestamp = ports.timestamp();
   const day = timestamp.slice(0, 10);

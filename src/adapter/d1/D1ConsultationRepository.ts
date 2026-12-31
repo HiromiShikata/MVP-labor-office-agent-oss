@@ -42,9 +42,13 @@ export class D1ConsultationRepository implements ConsultationRepository, Evidenc
       .run();
   }
   async reserveNeurons(day: string, neurons: number, limit: number) {
-    await this.db.prepare("INSERT OR IGNORE INTO ai_usage(day,neurons) VALUES(?,0)").bind(day).run();
-    const result = await this.db.prepare("UPDATE ai_usage SET neurons=neurons+? WHERE day=? AND neurons+? <= ?").bind(neurons, day, neurons, limit).run();
-    return result.meta.changes === 1;
+    const row = await this.db
+      .prepare(
+        "INSERT INTO ai_usage(day,neurons,anthropic_micro_usd) SELECT ?,?,0 WHERE ? <= ? ON CONFLICT(day) DO UPDATE SET neurons=neurons+excluded.neurons WHERE neurons+excluded.neurons <= ? RETURNING neurons",
+      )
+      .bind(day, neurons, neurons, limit, limit)
+      .first<{ neurons: number }>();
+    return row !== null && row !== undefined;
   }
   async findUsedAnthropicMicroUsd(day: string) {
     return (

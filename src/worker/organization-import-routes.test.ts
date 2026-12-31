@@ -89,7 +89,7 @@ const login = async (db: D1, email: string) => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, password: "password" }),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";

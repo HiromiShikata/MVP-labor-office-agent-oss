@@ -33,6 +33,7 @@ const env = (db: D1LikeDatabase) =>
   ({
     DB: db,
     TENANT_AUTH_ENABLED: "true",
+    CREDENTIAL_ATTEMPT_LIMIT: "disabled",
     AI: {
       async run() {
         return {};
@@ -122,7 +123,9 @@ const seed = async () => {
       return [];
     },
   } as D1LikeDatabase;
-  const notice = (await (await app.request("/api/notice", {}, { TENANT_AUTH_ENABLED: "true" } as never)).json()) as { noticeVersion: string };
+  const notice = (await (await app.request("/api/notice", {}, { TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never)).json()) as {
+    noticeVersion: string;
+  };
   database
     .prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)")
     .run("client-c1", notice.noticeVersion, "owner-a", now);
