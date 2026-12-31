@@ -153,7 +153,12 @@ const loginCookie = async (db: D1LikeDatabase, email = "staff@example.com") => {
 describe("grant routes", () => {
   it.each([
     { name: "tenant authentication on", environment: environment, email: "owner@example.com", expected: ["テスト用取引先A", "テスト用取引先B"] },
-    { name: "tenant authentication off", environment: officeEnvironmentWithoutTenantAuth, email: undefined, expected: ["テスト用取引先A", "テスト用取引先B", "テスト用取引先C"] },
+    {
+      name: "tenant authentication off",
+      environment: officeEnvironmentWithoutTenantAuth,
+      email: undefined,
+      expected: ["テスト用取引先A", "テスト用取引先B", "テスト用取引先C"],
+    },
   ])("orders viewable grant candidates by client name with $name", async ({ environment: makeEnvironment, email, expected }) => {
     const { db } = await seedDatabase();
     const cookie = email ? await loginCookie(db, email) : "";

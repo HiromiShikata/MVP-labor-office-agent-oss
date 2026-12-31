@@ -32,21 +32,18 @@ describe("App client route protection", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
   });
 
-  it.each(["/", "/admin/clients"])(
-    "routes a client-company principal with no role to the portal at %s in tenant mode",
-    async (path) => {
-      vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
-      const replace = vi.fn();
-      Object.defineProperty(window, "location", { configurable: true, value: { pathname: path, replace } });
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(async () => new Response(JSON.stringify({ role: null, clientId: "client-1" }), { status: 200 })),
-      );
-      render(<App />);
-      await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
-      expect(screen.queryByText("利用者情報を読み込めません")).toBeNull();
-    },
-  );
+  it.each(["/", "/admin/clients"])("routes a client-company principal with no role to the portal at %s in tenant mode", async (path) => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    const replace = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: path, replace } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ role: null, clientId: "client-1" }), { status: 200 })),
+    );
+    render(<App />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/portal/consultations"));
+    expect(screen.queryByText("利用者情報を読み込めません")).toBeNull();
+  });
 
   it("shows the client portal shell for a client-company principal with no role", async () => {
     vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
@@ -54,9 +51,7 @@ describe("App client route protection", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) =>
-        String(input) === "/api/me"
-          ? new Response(JSON.stringify({ role: null, clientId: "client-1" }), { status: 200 })
-          : new Response(null, { status: 404 }),
+        String(input) === "/api/me" ? new Response(JSON.stringify({ role: null, clientId: "client-1" }), { status: 200 }) : new Response(null, { status: 404 }),
       ),
     );
     render(<App />);
