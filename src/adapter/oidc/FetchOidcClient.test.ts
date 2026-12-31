@@ -1,5 +1,5 @@
 import { webcrypto } from "node:crypto";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { FetchOidcClient } from "./FetchOidcClient";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
@@ -11,12 +11,17 @@ const nowSeconds = 1_735_689_600;
 type JwtClaims = { iss?: string; aud?: string | string[]; nonce?: string; exp?: number; sub?: string };
 const baseClaims: JwtClaims = { iss: issuer, aud: clientId, nonce, exp: nowSeconds + 60, sub: "subject" };
 const encode = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const generateRsaKey = () =>
+  webcrypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" }, true, [
+    "sign",
+    "verify",
+  ]);
+let rsaKey: Awaited<ReturnType<typeof generateRsaKey>>;
+beforeAll(async () => {
+  rsaKey = await generateRsaKey();
+});
 const makeFixture = async (claims: JwtClaims = baseClaims, status = 200, jwksKeyOverrides: Record<string, unknown> = {}) => {
-  const key = await webcrypto.subtle.generateKey(
-    { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
-    true,
-    ["sign", "verify"],
-  );
+  const key = rsaKey;
   const header = encode({ alg: "RS256", kid: "key-1" });
   const payload = encode({ ...claims, email: "owner@example.com", email_verified: true });
   const signature = Buffer.from(await webcrypto.subtle.sign("RSASSA-PKCS1-v1_5", key.privateKey, Buffer.from(`${header}.${payload}`))).toString("base64url");

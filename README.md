@@ -99,3 +99,19 @@ Worker の rollback では D1 は戻りません。D1 の復元は、まずオ�
 When `TENANT_AUTH_ENABLED` is `true`, `POST /api/auth/login` and `GET /api/auth/sso/start` are rate limited by Cloudflare Rate Limiting bindings declared in `wrangler.toml` (`LOGIN_PAIR_RATE_LIMITER`, `LOGIN_IP_RATE_LIMITER`, `SSO_START_IP_RATE_LIMITER`). When a binding is missing, these routes return `503`. For local development only, set `CREDENTIAL_ATTEMPT_LIMIT=disabled` in an uncommitted `.dev.vars` file to run without these limits. Request bodies are limited to 16 KiB for login and 1 MiB for other routes, and the consultation subject and body are limited to the input token bound above.
 
 When `TENANT_AUTH_ENABLED` is `true`, tenant users with the `user-and-role` scope can use `GET|POST /api/roles`, `PUT|DELETE /api/roles/:id`, `GET /api/users`, and the user role/client replacement routes. Users with `audit-log-view` can use `GET /api/audit-events`. These routes return `404` when the flag is off. Successful state changes and successful login/logout are recorded in the tenant audit log.
+
+## Pre-push gate
+
+The pre-push hook in `.githooks/pre-push` reads the refs being pushed from standard input. A push that only deletes a branch exits `0` at once, without running any check.
+
+Otherwise the hook runs, in order:
+
+1. `npm run lint`
+2. `npm run typecheck`
+3. `npx vitest related --run` on the `.ts` and `.tsx` files that differ from `origin/main`, so only the tests related to those files run. When no such file differs, the hook runs no tests and exits `0`.
+
+The hook never runs the full suite locally. A failing lint, typecheck, or related test stops the push with a non-zero exit status.
+
+The full suite runs for every pull request in the `ci` job of `.github/workflows/ci.yml`, whichever files change.
+
+The hook compares against `origin/main`, so run `git fetch origin` before pushing. If `origin/main` is missing, the hook stops with an error. Do not bypass the hook with `--no-verify`.

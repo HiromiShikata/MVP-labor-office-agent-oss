@@ -1,13 +1,12 @@
 import { webcrypto } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { WebCryptoPasswordHasher } from "../adapter/crypto/WebCryptoPasswordHasher";
+import { migratedTemplate } from "../migrated-database-template";
 import app from "./index";
 
 type Sqlite = {
   exec(sql: string): void;
+  deserialize(image: Uint8Array): void;
   prepare(sql: string): { get(...values: unknown[]): unknown; all(...values: unknown[]): unknown[]; run(...values: unknown[]): unknown };
 };
 type D1 = {
@@ -19,7 +18,6 @@ type D1 = {
   };
   batch(statements: Array<{ run(): Promise<unknown> }>): Promise<unknown[]>;
 };
-const migrations = fileURLToPath(new URL("../../migrations", import.meta.url));
 const makeD1 = (database: Sqlite): D1 => ({
   prepare(sql) {
     let values: unknown[] = [];
@@ -50,11 +48,8 @@ const seed = async () => {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
   const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as { DatabaseSync: new (path: string) => Sqlite };
   const database = new DatabaseSync(":memory:");
-  for (const name of readdirSync(migrations)
-    .filter((file) => file.endsWith(".sql"))
-    .sort())
-    database.exec(readFileSync(`${migrations}/${name}`, "utf8"));
-  const hash = await new WebCryptoPasswordHasher().hash("password");
+  database.deserialize(migratedTemplate().image);
+  const hash = migratedTemplate().passwordHash;
   database
     .prepare("INSERT INTO tenants(id,name,created_at) VALUES (?,?,?),(?,?,?)")
     .run("tenant-a", "Tenant A", CREATED_AT, "tenant-b", "Tenant B", CREATED_AT);
