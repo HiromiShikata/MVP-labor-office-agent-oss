@@ -168,6 +168,7 @@ const clientCompanyForbidden = (clientId: string) => [
   { method: "GET", path: `/api/consultations?clientId=${clientId}`, body: undefined },
   { method: "POST", path: "/api/consultations", body: { clientId, subject: "Subject", body: "Body" } },
   { method: "POST", path: "/api/employee-events", body: { clientId, kind: "join", employee: joinEmployee } },
+  { method: "POST", path: "/api/consents", body: { clientId, noticeVersion: "v3", consentedBy: "client-user" } },
   { method: "GET", path: `/api/procedures?clientId=${clientId}`, body: undefined },
 ];
 const officeRoutes: Array<{ method: string; path: string; body?: unknown }> = [
@@ -549,6 +550,74 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
         leftOn: "2026-12-01",
         employmentType: "正社員",
       });
+    });
+  });
+
+  describe("consent of the client-company user of client C1", () => {
+    const noticeVersionOf = async () =>
+      ((await (await app.request("/api/notice", {}, { TENANT_AUTH_ENABLED: "true" } as never)).json()) as { noticeVersion: string }).noticeVersion;
+    const consentRowsOf = (database: SqliteDatabase) =>
+      database.prepare("SELECT client_id AS clientId, consented_by AS consentedBy FROM consents ORDER BY client_id, consented_by").all();
+
+    it("records consent for its own client with the logged-in user as consentedBy, whatever values are sent", async () => {
+      const { db, database } = await seed();
+      const cookie = await loginCookie(db, clientUserEmail);
+      const noticeVersion = await noticeVersionOf();
+      const bodies = [
+        { clientId: "client-c1", noticeVersion, consentedBy: "someone-else" },
+        { noticeVersion, consentedBy: "owner-a" },
+      ];
+      const results = [];
+      for (const body of bodies) {
+        const response = await request(db, cookie, "POST", "/api/consents", body);
+        const record = (await response.json().catch(() => ({}))) as { clientId?: string; consentedBy?: string; noticeVersion?: string };
+        results.push({ status: response.status, clientId: record.clientId, consentedBy: record.consentedBy, noticeVersion: record.noticeVersion });
+      }
+      expect(results).toEqual([
+        { status: 201, clientId: "client-c1", consentedBy: "client-user", noticeVersion },
+        { status: 201, clientId: "client-c1", consentedBy: "client-user", noticeVersion },
+      ]);
+      expect(consentRowsOf(database)).toContainEqual({ clientId: "client-c1", consentedBy: "client-user" });
+      expect(consentRowsOf(database)).not.toContainEqual({ clientId: "client-c1", consentedBy: "someone-else" });
+    });
+
+    it("refuses consent for another client of the same tenant and for a client of another tenant, and saves nothing", async () => {
+      const { db, database } = await seed();
+      const cookie = await loginCookie(db, clientUserEmail);
+      const noticeVersion = await noticeVersionOf();
+      const before = consentRowsOf(database);
+      const results: Refusal[] = [];
+      for (const clientId of ["client-c2", "client-b"]) {
+        const response = await request(db, cookie, "POST", "/api/consents", { clientId, noticeVersion, consentedBy: "client-user" });
+        results.push(await refusalOf("POST", "/api/consents", response));
+      }
+      expect(results).toEqual([
+        { route: "POST /api/consents", status: 403, error: "forbidden" },
+        { route: "POST /api/consents", status: 403, error: "forbidden" },
+      ]);
+      expect(consentRowsOf(database)).toEqual(before);
+    });
+
+    it("lets the client-company user consult and register an employee after recording its own consent", async () => {
+      const { db, database } = await seed();
+      database.prepare("DELETE FROM consents WHERE client_id = ?").run("client-c1");
+      const cookie = await loginCookie(db, clientUserEmail);
+      const consultation = { clientId: "client-c1", subject: "Subject", body: "Body" };
+      const employeeEvent = { clientId: "client-c1", kind: "join", employee: joinEmployee };
+      const withoutConsent = await request(db, cookie, "POST", "/api/consultations", consultation);
+      const consent = await request(db, cookie, "POST", "/api/consents", {
+        clientId: "client-c1",
+        noticeVersion: await noticeVersionOf(),
+        consentedBy: "client-user",
+      });
+      const withConsent = await request(db, cookie, "POST", "/api/consultations", consultation);
+      const employee = await request(db, cookie, "POST", "/api/employee-events", employeeEvent);
+      expect({
+        withoutConsentRefused: withoutConsent.status !== 201,
+        consentStatus: consent.status,
+        consultationStatus: withConsent.status,
+        employeeStatus: employee.status,
+      }).toEqual({ withoutConsentRefused: true, consentStatus: 201, consultationStatus: 200, employeeStatus: 200 });
     });
   });
 

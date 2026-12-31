@@ -106,9 +106,17 @@ export function PortalEmployeePage() {
           </Button>
         ) : null}
       </div>
-      {openForm === "join" ? <PortalEmployeeForm onSubmit={register} onCancel={() => setOpenForm(null)} consentField={consentField} /> : null}
+      {openForm === "join" ? (
+        <PortalEmployeeForm onSubmit={register} onCancel={() => setOpenForm(null)} consentField={consentField} disabled={!result.clientId && !result.error} />
+      ) : null}
       {openForm === "leave" ? (
-        <PortalEmployeeRetirementForm employees={records} onSubmit={retire} onCancel={() => setOpenForm(null)} consentField={consentField} />
+        <PortalEmployeeRetirementForm
+          employees={records}
+          onSubmit={retire}
+          onCancel={() => setOpenForm(null)}
+          consentField={consentField}
+          disabled={!result.clientId && !result.error}
+        />
       ) : null}
       {errorMessage ? <StateMessage state="error-state">{errorMessage}</StateMessage> : null}
       {notice ? (

@@ -21,6 +21,7 @@ export function usePortalConsultations(query: string, offset: number, refresh: n
         })
     )
       .then((clientId) => {
+        if (active) setResult((current) => ({ ...current, clientId, loading: true, error: false }));
         return fetchJson<PortalConsultationResponse>(
           `/api/consultations?clientId=${encodeURIComponent(clientId)}&${query ? `q=${encodeURIComponent(query)}&` : ""}limit=50&offset=${offset}`,
         ).then((data) => ({ data, clientId }));

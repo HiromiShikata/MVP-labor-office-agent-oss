@@ -46,9 +46,13 @@ function ConsultationReasonBadges({ record }: { record: ConsultationListRecord }
   return (
     <div className="flex flex-wrap gap-1">
       {record.reasons?.map((reason) => (
-        <Badge className="bg-[var(--color-warning-background)] text-[var(--color-warning)]" data-testid="reason-badge" key={reason}>
+        <Badge
+          className="h-auto max-w-full break-all whitespace-normal bg-[var(--color-warning-background)] text-[var(--color-warning)] md:h-5 md:max-w-none md:whitespace-nowrap"
+          data-testid="reason-badge"
+          key={reason}
+        >
           <Icon name={reasonIconName(reason)} className="size-3" />
-          {reasonLabel(reason, record.evidenceCount)}
+          {reasonLabel(reason, record.evidenceCount, record.createdAt)}
         </Badge>
       ))}
     </div>
@@ -77,7 +81,7 @@ export function ConsultationListView({
       {
         <>
           <div className="overflow-hidden rounded-lg border border-[var(--color-border)] bg-[var(--color-card)]">
-            <Table>
+            <Table className="table-fixed md:table-auto">
               <TableHeader>
                 <TableRow>
                   <TableHead className="hidden whitespace-nowrap md:table-cell">受付日時</TableHead>

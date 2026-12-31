@@ -213,6 +213,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     const clientName = (await clientRepository(c.env).find(consultation.clientId))?.name;
     const approved = consultation.status === "replied" || (result.answer?.approvedBy !== null && result.answer?.approvedBy !== undefined);
     const isClientRequester = c.get("clientCompanyScope")?.kind === "client" || authenticatedPrincipal?.role === "client";
+    const answerHumanWritten = result.answer?.disposition === "human_edit";
     return c.json({
       consultation: {
         id: consultation.id,
@@ -225,6 +226,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
         createdAt: consultation.createdAt,
         updatedAt: consultation.updatedAt,
         disposition: consultation.disposition ?? result.answer?.disposition,
+        ...(isOffice(c) ? { answerHumanWritten } : {}),
         reasons: consultation.reasons ?? [],
         ...(c.get("clientCompanyScope")?.kind === "client"
           ? result.answer?.approvedBy
@@ -269,12 +271,14 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     const consultation = await consultationRepository(c.env).find(c.req.param("id"));
     if (!consultation) return jsonError("not found", 404);
     if (consultation.clientId !== scope) return jsonError("forbidden", 403);
+    const repository = consultationRepository(c.env);
     const result = await consultationApprove(
       { consultationId: c.req.param("id"), clientId: scope, timestamp: now(), approvedBy: c.get("user")?.id ?? "office" },
-      { repository: consultationRepository(c.env) },
+      { repository },
     );
     if (result.outcome === "not_found") return jsonError("not found", 404);
     if (result.outcome === "forbidden") return jsonError("forbidden", 403);
+    if (result.outcome === "answer_not_written") return jsonError("answer_not_written", 409);
     return c.json({ consultationId: result.consultationId, status: "replied" });
   });
   app.post("/api/consultations/:id/review-request", async (c) => {

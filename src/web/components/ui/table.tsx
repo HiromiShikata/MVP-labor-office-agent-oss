@@ -1,7 +1,8 @@
 import type { TableHTMLAttributes } from "react";
 
-export function Table({ className = "", ...properties }: TableHTMLAttributes<HTMLTableElement>) {
-  return <table className={`w-full text-left ${className}`} {...properties} />;
+export function Table({ className = "", compactOnNarrow = false, ...properties }: TableHTMLAttributes<HTMLTableElement> & { compactOnNarrow?: boolean }) {
+  const narrowClassName = compactOnNarrow ? "[&_th]:text-balance max-sm:[&_th]:px-1 max-sm:[&_td]:px-1" : "";
+  return <table className={`w-full text-left ${narrowClassName} ${className}`} {...properties} />;
 }
 export function TableHeader(properties: React.HTMLAttributes<HTMLTableSectionElement>) {
   return <thead className="[&_th]:h-10" {...properties} />;

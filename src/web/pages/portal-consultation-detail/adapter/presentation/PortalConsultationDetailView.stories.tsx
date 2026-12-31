@@ -35,5 +35,10 @@ export const AutoAnswered: StoryObj<typeof meta> = {
 };
 
 export const WaitingForReview: StoryObj<typeof meta> = {
-  args: { consultation: { ...consultation, status: "needs_review" }, onFollowUp: () => {}, consentField: null, errorMessage: null },
+  args: {
+    consultation: { ...consultation, status: "needs_review", reasons: ["insufficient_evidence"] },
+    onFollowUp: () => {},
+    consentField: null,
+    errorMessage: null,
+  },
 };

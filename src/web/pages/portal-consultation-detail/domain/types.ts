@@ -5,5 +5,6 @@ export type PortalConsultationDetail = {
   subject: string;
   question?: string;
   status: string;
+  reasons?: string[];
   answer?: string | { body: string; citations?: PortalConsultationCitation[] };
 };

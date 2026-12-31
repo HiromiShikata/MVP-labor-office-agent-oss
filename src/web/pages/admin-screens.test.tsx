@@ -258,7 +258,7 @@ describe("ConsultationDetailPage", () => {
     expect(screen.getByText("確信度 78%")).toBeTruthy();
     expect(screen.getByText("確信度が低い")).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: "AI の実行記録" }));
-    expect(await screen.findByText("needs_review")).toBeTruthy();
+    expect(await screen.findByText("要確認")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /承認/ }));
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith("/api/consultations/consultation-1/approve?clientId=client-1", expect.objectContaining({ method: "POST" })),
@@ -413,8 +413,8 @@ describe("ConsultationDetailPage", () => {
     expect(screen.queryByText("answer")).toBeNull();
 
     fireEvent.click(screen.getByRole("tab", { name: "AI の実行記録" }));
-    expect(await screen.findByText("answer")).toBeTruthy();
-    expect(screen.getByText("needs_review")).toBeTruthy();
+    expect(await screen.findByText("AI の回答案")).toBeTruthy();
+    expect(screen.getByText("要確認")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: "AI の回答案" })).toBeNull();
   });
 
@@ -613,7 +613,7 @@ describe("ProcedureListPage", () => {
     });
     render(<ProcedureListPage />);
 
-    expect((await screen.findAllByText("Employee")).length).toBe(2);
+    expect((await screen.findAllByText("Employee")).length).toBe(3);
     expect(screen.getByRole("link", { name: /Employee/ }).getAttribute("href")).toBe("/admin/procedures/procedure-1?clientId=client-1");
     const approve = screen.getByRole("button", { name: /一括承認/ });
     expect((approve as HTMLButtonElement).disabled).toBe(true);
@@ -1226,8 +1226,8 @@ describe("Procedure list approved contract", () => {
       "href",
       "/admin/procedures/procedure-1?clientId=client-1",
     );
-    expect(screen.getByText("Alpha Foods")).toBeTruthy();
-    expect(screen.getByText("山田太郎")).toBeTruthy();
+    expect(screen.getAllByText("Alpha Foods").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("山田太郎").length).toBeGreaterThan(0);
     expect(screen.getByText("2026/12/28")).toBeTruthy();
     expect(screen.getAllByText("AI が作成済み").length).toBeGreaterThan(0);
     expect(screen.queryByRole("textbox", { name: "検索" })).toBeNull();

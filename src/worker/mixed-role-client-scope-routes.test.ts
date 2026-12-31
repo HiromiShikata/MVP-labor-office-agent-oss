@@ -17,14 +17,9 @@ type D1LikeDatabase = {
   };
   batch(statements: Array<{ run(): Promise<unknown> }>): Promise<unknown[]>;
 };
-type ImportBody = { rows?: Array<{ line: number; status: string; errors: string[] }>; importedCount?: number; error?: string };
 
 const env = (db: D1LikeDatabase) => ({ DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" }) as never;
 const now = "2026-12-27T00:00:00.000Z";
-const csvOf = (header: string, ...rows: string[]) => [header, ...rows].join("\n");
-const userCsv = (...rows: string[]) => csvOf("name,email,role,organization", ...rows);
-const clientCsv = (...rows: string[]) => csvOf("name,prefecture,municipality,industry,employee_band", ...rows);
-const organizationCsv = (...rows: string[]) => csvOf("kind,name", ...rows);
 
 const seed = async () => {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
@@ -115,9 +110,6 @@ const login = async (db: D1LikeDatabase, email: string) => {
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
 };
-const post = (db: D1LikeDatabase, cookie: string, path: string, body: unknown) =>
-  app.request(path, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) }, env(db));
-const count = (database: SqliteDatabase, sql: string, ...values: unknown[]) => (database.prepare(sql).get(...values) as { n: number }).n;
 
 describe("a user holding a legacy scope and a viewable operation grant", { timeout: 120000 }, () => {
   it("keeps the clients assigned to the user through the legacy scope", async () => {

@@ -96,13 +96,26 @@ const request = (db: D1, cookie: string, path: string, method: string, body?: un
   );
 
 describe("tenant management routes", { timeout: 120000 }, () => {
+  it("returns the created Owner name in the tenant summary", async () => {
+    const { db, database } = await seed();
+    const response = await request(db, await login(db, "admin@example.com"), "/api/tenants", "POST", {
+      name: "Named Tenant",
+      ownerName: "Named Owner",
+      ownerEmail: "named-owner@example.com",
+    });
+    expect(response.status).toBe(201);
+    const body = (await response.json()) as { tenant: { id: string; ownerName?: string } };
+    expect(body.tenant.ownerName).toBe("Named Owner");
+    expect(database.prepare("SELECT name FROM users WHERE tenant_id=? AND role=?").get(body.tenant.id, "Owner")).toEqual({ name: "Named Owner" });
+  });
+
   it("lists tenants for SuperAdmin and creates a tenant with an Owner password once", async () => {
     const { db, database } = await seed();
     const cookie = await login(db, "admin@example.com");
     const list = await request(db, cookie, "/api/tenants", "GET");
     expect(list.status).toBe(200);
     expect(await list.json()).toEqual({
-      tenants: [{ id: "tenant-a", name: "Tenant A", ownerEmail: "owner@example.com", createdAt: "2026-12-27T00:00:00.000Z" }],
+      tenants: [{ id: "tenant-a", name: "Tenant A", ownerName: null, ownerEmail: "owner@example.com", createdAt: "2026-12-27T00:00:00.000Z" }],
     });
     const created = await request(db, cookie, "/api/tenants", "POST", { name: "New Tenant", ownerEmail: "new-owner@example.com" });
     expect(created.status).toBe(201);

@@ -15,6 +15,10 @@ export const Joining: StoryObj<typeof meta> = {
   args: { ...Empty.args },
   render: () => <PortalEmployeeForm onSubmit={() => {}} onCancel={() => {}} consentField={null} />,
 };
+export const JoiningWhileLoading: StoryObj<typeof meta> = {
+  args: { ...Empty.args },
+  render: () => <PortalEmployeeForm onSubmit={() => {}} onCancel={() => {}} consentField={null} disabled />,
+};
 export const Retiring: StoryObj<typeof meta> = {
   args: { ...Empty.args },
   render: () => <PortalEmployeeRetirementForm employees={records} onSubmit={() => {}} onCancel={() => {}} consentField={null} />,

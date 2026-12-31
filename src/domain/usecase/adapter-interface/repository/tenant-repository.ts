@@ -1,6 +1,6 @@
 import type { Tenant } from "../../../tenant/tenant";
 import type { User } from "../../../user/user";
-export type TenantSummary = { id: string; name: string; ownerEmail: string; createdAt: string };
+export type TenantSummary = { id: string; name: string; ownerName: string; ownerEmail: string; createdAt: string };
 export type TenantWithOwnerCreate = { tenant: Tenant; owner: User; ownerPasswordHash: string };
 export interface TenantRepository {
   listTenantSummaries(): Promise<TenantSummary[]>;

@@ -73,6 +73,7 @@ import {
 } from "./route-helpers";
 import { registerAgentRunRoutes } from "./routes/agent-run-routes";
 import { registerAiUsageRoutes } from "./routes/ai-usage-routes";
+import { registerClientOptionRoutes } from "./routes/client-option-routes";
 import { registerClientRoutes } from "./routes/client-routes";
 import { registerConsentRoutes } from "./routes/consent-routes";
 import { registerConsultationRoutes } from "./routes/consultation-routes";
@@ -81,6 +82,7 @@ import { registerEvidenceRoutes } from "./routes/evidence-routes";
 import { registerGrantRoutes } from "./routes/grant-routes";
 import { registerMeRoutes } from "./routes/me-routes";
 import { registerProcedureRoutes } from "./routes/procedure-routes";
+import { registerTenantOwnerRoutes } from "./routes/tenant-owner-routes";
 
 import { tenantCreateHandler, tenantListHandler } from "./tenant-handlers";
 import { tenantSettingsGetHandler, tenantSettingsUpdateHandler } from "./tenant-settings-handler";
@@ -207,6 +209,11 @@ app.use("/*", async (c, next) => {
       await next();
       return;
     }
+    if (!path.startsWith("/api/") && c.req.method === "GET") {
+      c.set("user", null);
+      c.set("clientCompanyScope", null);
+      return c.env.ASSETS.fetch(c.req.raw);
+    }
     const user = await userSessionResolve(
       { token: readUserSessionCookie(c.req.raw), timestamp: now() },
       {
@@ -273,7 +280,7 @@ app.use("/*", async (c, next) => {
       (path === "/api/roles" || path.startsWith("/api/roles/") || path === "/api/users" || path.startsWith("/api/users/") || path === "/api/audit-events") &&
       user.tenantId === null
     )
-      return jsonError("tenant_required", 403);
+      return jsonError(path === "/api/users/assignable-clients" ? "forbidden" : "tenant_required", 403);
     const repository = new D1RoleRepository(c.env.DB);
     const granted =
       user.tenantId === null || user.role === "Owner" || user.role === "SuperAdmin" ? [] : await repository.listScopesForUser(user.tenantId, user.id);
@@ -527,6 +534,8 @@ app.get("/api/auth/sso/callback", async (c) => {
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/api/notice", (c) => c.json(notice));
 
+registerTenantOwnerRoutes(app);
+registerClientOptionRoutes(app);
 registerMeRoutes(app);
 registerClientRoutes(app);
 registerEmployeeRoutes(app);
@@ -719,7 +728,11 @@ app.get("/api/users", async (c) => {
   const hasTenantVisibility =
     user.role === "Owner" ||
     actorScopes.includes("user-and-role") ||
-    actorOperations.some((grant) => grant.operation === "user-manage" && grant.visibility === "tenant");
+    actorScopes.includes("organization") ||
+    actorOperations.some(
+      (grant) =>
+        (grant.operation === "user-manage" || grant.operation === "organization-manage" || grant.operation === "role-manage") && grant.visibility === "tenant",
+    );
   const visibleUsers = hasTenantVisibility
     ? users
     : (await Promise.all(users.map(async (target) => ((await userVisibleToActor(c, user, target.id)) ? target : null)))).filter(

@@ -13,7 +13,7 @@ export async function createTenant(
     initialPasswordGenerator: InitialPasswordGenerator;
     auditEventRepository: AuditEventRepository;
   },
-  input: { actor: User; name: string; ownerEmail: string },
+  input: { actor: User; name: string; ownerName?: string; ownerEmail: string },
   createdAt: string,
   newId: () => string,
 ) {
@@ -24,7 +24,7 @@ export async function createTenant(
   if (parsed.outcome === "invalid") return { ok: false as const, error: "invalid_owner_email" as const };
   if (await ports.userRepository.findByEmail(parsed.email)) return { ok: false as const, error: "owner_email_taken" as const };
   const tenant = { id: newId(), name, createdAt };
-  const owner = { id: newId(), tenantId: tenant.id, email: parsed.email, role: "Owner" as const, createdAt };
+  const owner = { id: newId(), tenantId: tenant.id, name: input.ownerName ?? null, email: parsed.email, role: "Owner" as const, createdAt };
   const initialPassword = ports.initialPasswordGenerator.generate();
   await ports.tenantRepository.createTenantWithOwner({ tenant, owner, ownerPasswordHash: await ports.passwordHasher.hash(initialPassword) });
   await ports.auditEventRepository.create({

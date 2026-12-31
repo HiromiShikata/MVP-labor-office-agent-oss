@@ -3,7 +3,9 @@ import { useRef } from "react";
 import { Button } from "../components/ui/button";
 import { Card } from "../components/ui/card";
 import { Input } from "../components/ui/input";
+import { ModalDialog } from "../components/ui/modal-dialog";
 import { Skeleton } from "../components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table";
 export function PageTitle({ children }: { children: ReactNode }) {
   const titleReference = useRef<HTMLHeadingElement>(null);
   return (
@@ -61,5 +63,82 @@ export function Pagination({ offset, limit, total, onChange }: { offset: number;
         次へ
       </Button>
     </div>
+  );
+}
+export type CsvImportRowView = { line: number; status: "ok" | "error"; errors: string[]; initialPassword?: string };
+
+type CsvImportDialogViewProperties = {
+  title: string;
+  rows: CsvImportRowView[] | null;
+  committed: boolean;
+  errorMessage: string | null;
+  errorLabel: (code: string) => string;
+  onFileChange: (file: File | null) => void;
+  onConfirm: () => void;
+  onClose: () => void;
+};
+export function CsvImportDialogView({ title, rows, committed, errorMessage, errorLabel, onFileChange, onConfirm, onClose }: CsvImportDialogViewProperties) {
+  const canConfirm = !committed && rows !== null && rows.length > 0 && rows.every((row) => row.status === "ok");
+  const showsPassword = committed && (rows ?? []).some((row) => Boolean(row.initialPassword));
+  return (
+    <ModalDialog title={title} onClose={onClose}>
+      <div className="space-y-4 text-sm">
+        {committed ? null : (
+          <div>
+            <label htmlFor="csv-import-file">CSV ファイル</label>
+            <input
+              id="csv-import-file"
+              type="file"
+              accept=".csv,text/csv"
+              className="mt-1 block w-full rounded-[var(--radius)] border border-slate-300 p-2"
+              onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
+            />
+          </div>
+        )}
+        {rows !== null && rows.length > 0 ? (
+          <div className="max-h-72 overflow-y-auto rounded-[var(--radius)] border border-slate-200">
+            <Table compactOnNarrow>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>行</TableHead>
+                  <TableHead>状態</TableHead>
+                  <TableHead>内容</TableHead>
+                  {showsPassword ? <TableHead>初期パスワード</TableHead> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((row) => (
+                  <TableRow key={row.line}>
+                    <TableCell>{`${row.line} 行目`}</TableCell>
+                    <TableCell>{row.status === "ok" ? "OK" : "エラー"}</TableCell>
+                    <TableCell>
+                      {row.errors.map((code) => (
+                        <p key={code}>{errorLabel(code)}</p>
+                      ))}
+                    </TableCell>
+                    {showsPassword ? <TableCell>{row.initialPassword ? <code className="font-mono">{row.initialPassword}</code> : null}</TableCell> : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        ) : null}
+        {errorMessage ? (
+          <p role="alert" className="text-[var(--color-destructive)]">
+            {errorMessage}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="outline" type="button" onClick={onClose}>
+            {committed ? "閉じる" : "キャンセル"}
+          </Button>
+          {committed ? null : (
+            <Button type="button" disabled={!canConfirm} onClick={onConfirm}>
+              アップロード
+            </Button>
+          )}
+        </div>
+      </div>
+    </ModalDialog>
   );
 }

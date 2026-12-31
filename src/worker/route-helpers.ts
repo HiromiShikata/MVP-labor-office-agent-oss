@@ -178,7 +178,18 @@ const userViewableClientIds = async (c: { req: { raw: Request }; env: Env; get(n
   if (!user) return [];
   if (user.role === "SuperAdmin" || user.role === "Owner") return sessionViewableClientIds(c);
   const requirements = routeRequirements(c.req.raw.method, new URL(c.req.raw.url).pathname);
-  if (user.tenantId && requirements) {
+  return requirements ? clientIdsGrantedBy(c, user, requirements) : sessionViewableClientIds(c);
+};
+
+export const clientListViewableClientIds = async (c: { env: Env; get(name: "user"): User | null }) => {
+  const user = currentUser(c);
+  if (!user) return [];
+  if (user.role === "SuperAdmin" || user.role === "Owner") return sessionViewableClientIds(c);
+  return clientIdsGrantedBy(c, user, [{ operation: "client-and-employee-register" }]);
+};
+
+const clientIdsGrantedBy = async (c: { env: Env; get(name: "user"): User | null }, user: User, requirements: readonly { operation: RoleOperation }[]) => {
+  if (user.tenantId) {
     const allGrants = await new D1RoleRepository(c.env.DB).listOperationsForUser(user.tenantId, user.id);
     const grants = requirements.flatMap((requirement) => operationGrantsFor(allGrants, requirement.operation));
     if (grants.some((grant) => grant.visibility === "tenant")) {
@@ -328,7 +339,7 @@ const ROLE_OPERATION_ROUTE_TABLE: readonly {
     matches: (path) => path === "/api/organizations/import",
   },
   {
-    requirements: [{ operation: "client-and-employee-register", visibility: "viewable-organizations" }],
+    requirements: [{ operation: "client-and-employee-register", visibility: "tenant" }],
     methods: ["POST"],
     matches: (path) => path === "/api/clients/import",
   },
@@ -341,6 +352,15 @@ const ROLE_OPERATION_ROUTE_TABLE: readonly {
     requirements: [{ operation: "organization-manage", visibility: "viewable-organizations" }],
     methods: ["GET", "POST", "PUT", "DELETE"],
     matches: (path) => path === "/api/organizations" || path.startsWith("/api/organizations/"),
+  },
+  {
+    requirements: [
+      { operation: "user-manage", visibility: "viewable-organizations" },
+      { operation: "role-manage", visibility: "tenant" },
+      { operation: "organization-manage", visibility: "tenant" },
+    ],
+    methods: ["GET"],
+    matches: (path) => path === "/api/users",
   },
   {
     requirements: [{ operation: "user-manage", visibility: "viewable-organizations" }],

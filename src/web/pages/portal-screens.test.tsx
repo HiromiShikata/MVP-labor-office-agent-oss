@@ -81,16 +81,11 @@ describe("PortalConsultationPage", () => {
     );
   });
 
-  it("does not post consent when the stored latest consent matches the fetched notice", async () => {
+  it("records consent on submit without reading the stored consent list", async () => {
     const fetchMock = installFetchRouter({
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
       "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
-      "GET /api/consents?clientId=client-1": jsonResponse({
-        clientId: "client-1",
-        noticeVersion: "v3",
-        consentedBy: "client-1",
-        consentedAt: "2026-12-22T00:00:00.000Z",
-      }),
+      "POST /api/consents": jsonResponse({ clientId: "client-1", noticeVersion: "v3", consentedBy: "client-user" }, 201),
       "POST /api/consultations": jsonResponse({ consultationId: "new", status: "needs_review" }),
     });
     render(<PortalConsultationPage />);
@@ -100,7 +95,10 @@ describe("PortalConsultationPage", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: "利用目的への同意" }));
     fireEvent.click(screen.getByRole("button", { name: "送信" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/consultations", expect.objectContaining({ method: "POST" })));
-    expect(fetchMock).not.toHaveBeenCalledWith("/api/consents", expect.anything());
+    const requests = fetchMock.mock.calls.map(([url, init]) => `${(init as RequestInit | undefined)?.method ?? "GET"} ${String(url)}`);
+    expect(requests.filter((request) => request.startsWith("GET /api/consents"))).toEqual([]);
+    expect(requests.indexOf("POST /api/consents")).toBeGreaterThan(-1);
+    expect(requests.indexOf("POST /api/consents")).toBeLessThan(requests.indexOf("POST /api/consultations"));
   });
 
   it("shows a notice error and disables consultation submission", async () => {
@@ -137,6 +135,43 @@ describe("PortalConsultationPage", () => {
     render(<PortalConsultationPage />);
     expect((await screen.findByText("有給休暇")).closest("a")?.getAttribute("href")).toBe("/portal/consultations/consultation-1");
   });
+  it("shows why a pending consultation is being reviewed and acknowledges quota-stopped submissions", async () => {
+    let listCalls = 0;
+    const fetchMock = installFetchRouter({
+      "GET /api/consultations?clientId=client-1&limit=50&offset=0": () => {
+        listCalls += 1;
+        return jsonResponse({ consultations: [], total: 0 });
+      },
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象", noticeVersion: "v3" }),
+      "POST /api/consents": jsonResponse({ clientId: "client-1", noticeVersion: "v3", consentedBy: "client-1" }, 201),
+      "POST /api/consultations": jsonResponse({ consultationId: "new", reasons: ["ai_budget_exhausted"] }, 429),
+    });
+    render(<PortalConsultationPage />);
+    await screen.findByText("目的");
+    fireEvent.change(screen.getByRole("textbox", { name: "件名" }), { target: { value: "件名" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "質問" }), { target: { value: "質問" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "利用目的への同意" }));
+    fireEvent.click(screen.getByRole("button", { name: "送信" }));
+    expect(await screen.findByText("相談を受け付けました。今日は AI による回答を止めているため、社労士が確認して返信します。")).toBeTruthy();
+    expect(screen.queryByText("相談を送信できません")).toBeNull();
+    await waitFor(() => expect(listCalls).toBe(2));
+    expect(fetchMock).toHaveBeenCalledWith("/api/consultations", expect.objectContaining({ method: "POST" }));
+  });
+
+  it("shows the review next step only while a consultation is pending", async () => {
+    installFetchRouter({
+      "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({
+        consultations: [
+          { id: "pending", subject: "確認中", question: "質問", status: "needs_review", reasons: ["invalid_model_output"] },
+          { id: "replied", subject: "返信済み", question: "質問", status: "replied", reasons: ["ai_budget_exhausted"] },
+        ],
+        total: 2,
+      }),
+    });
+    render(<PortalConsultationPage />);
+    expect(await screen.findByText("AI が回答を作れなかったため、社労士が確認して返信します。")).toBeTruthy();
+    expect(screen.queryByText("今日は AI による回答を止めているため、社労士が確認して返信します。")).toBeNull();
+  });
   it("renders subjects, shows the submitted needs-review state, refetches, and clears the form", async () => {
     let listCalls = 0;
     const fetchMock = installFetchRouter({
@@ -150,12 +185,7 @@ describe("PortalConsultationPage", () => {
           total: 1,
         });
       },
-      "GET /api/consents?clientId=client-1": jsonResponse({
-        clientId: "client-1",
-        noticeVersion: "v3",
-        consentedBy: "client-1",
-        consentedAt: "2026-12-22T00:00:00.000Z",
-      }),
+      "POST /api/consents": jsonResponse({ clientId: "client-1", noticeVersion: "v3", consentedBy: "client-1", consentedAt: "2026-12-22T00:00:00.000Z" }, 201),
       "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
       "POST /api/consultations": jsonResponse({ consultationId: "new", status: "needs_review", label: "確認待ち" }),
     });
@@ -264,6 +294,39 @@ describe("PortalConsultationPage", () => {
     expect(await screen.findByText("相談を送信できません")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("client-1"))).toBe(false);
   });
+
+  it("keeps consultation submission disabled until the client loads and preserves typed values", async () => {
+    let resolvePrincipal!: (response: Response) => void;
+    const principal = new Promise<Response>((resolve) => {
+      resolvePrincipal = resolve;
+    });
+    const fetchMock = installFetchRouter({
+      "GET /api/me": () => principal,
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
+      "POST /api/consents": jsonResponse({ consent: { id: "consent-1" } }, 201),
+      "POST /api/consultations": jsonResponse({ consultationId: "new", status: "needs_review" }),
+    });
+    render(<PortalConsultationPage />);
+    await screen.findByText("目的");
+    fireEvent.change(screen.getByRole("textbox", { name: "件名" }), { target: { value: "読み込み中の件名" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "質問" }), { target: { value: "読み込み中の質問" } });
+    fireEvent.click(screen.getByRole("checkbox", { name: "利用目的への同意" }));
+    const submit = screen.getByRole("button", { name: "送信" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    resolvePrincipal(jsonResponse({ role: "client", clientId: "client-1" }));
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    expect((screen.getByRole("textbox", { name: "件名" }) as HTMLInputElement).value).toBe("読み込み中の件名");
+    expect((screen.getByRole("textbox", { name: "質問" }) as HTMLTextAreaElement).value).toBe("読み込み中の質問");
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/consultations",
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ clientId: "client-1", subject: "読み込み中の件名", body: "読み込み中の質問" }) }),
+      ),
+    );
+  });
 });
 
 describe("PortalEmployeePage", () => {
@@ -370,6 +433,44 @@ describe("PortalEmployeePage", () => {
     render(<PortalEmployeePage />);
     expect(await screen.findByText("従業員を読み込めません")).toBeTruthy();
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("client-1"))).toBe(false);
+  });
+
+  it("keeps join registration disabled until the client loads and preserves typed values", async () => {
+    let resolvePrincipal!: (response: Response) => void;
+    const principal = new Promise<Response>((resolve) => {
+      resolvePrincipal = resolve;
+    });
+    const fetchMock = installFetchRouter({
+      "GET /api/me": () => principal,
+      "GET /api/employees?clientId=client-1&limit=50&offset=0": jsonResponse({ employees, total: 1 }),
+      "POST /api/employee-events": jsonResponse({ status: "collecting_info", questions: [] }),
+    });
+    render(<PortalEmployeePage />);
+    fireEvent.click(await screen.findByRole("button", { name: "入社を登録" }));
+    fill(/氏名/, "読み込み中 太郎");
+    fill(/入社日/, "2027-01-13");
+    const submit = screen.getByRole("button", { name: "入社を登録" }) as HTMLButtonElement;
+    expect(submit.disabled).toBe(true);
+
+    resolvePrincipal(jsonResponse({ role: "client", clientId: "client-1" }));
+    await screen.findByText("架空花子");
+    await waitFor(() => expect(submit.disabled).toBe(false));
+    expect((screen.getByLabelText(/氏名/) as HTMLInputElement).value).toBe("読み込み中 太郎");
+    expect((screen.getByLabelText(/入社日/) as HTMLInputElement).value).toBe("2027-01-13");
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(fetchMock).toHaveBeenCalledWith(
+        "/api/employee-events",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({
+            clientId: "client-1",
+            kind: "join",
+            employee: { displayName: "読み込み中 太郎", hiredOn: "2027-01-13", employmentType: "正社員" },
+          }),
+        }),
+      ),
+    );
   });
 });
 

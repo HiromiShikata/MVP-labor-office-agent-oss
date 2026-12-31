@@ -28,7 +28,7 @@ export async function importClients(
     grantedScopes: input.actorScopes,
     grantedOperations: input.actorOperations,
     operation: "client-and-employee-register",
-    visibility: "viewable-organizations",
+    visibility: "tenant",
     legacyScopes: ROLE_OPERATION_LEGACY_SCOPES,
   });
   if (gate === "denied") return { ok: false as const, error: "forbidden" as const };

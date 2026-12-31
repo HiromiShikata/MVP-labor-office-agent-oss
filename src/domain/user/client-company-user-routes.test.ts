@@ -6,6 +6,7 @@ const cases: Array<{ route: string; allowed: boolean }> = [
   { route: "GET /api/consultations", allowed: true },
   { route: "GET /api/consultations/consultation-1", allowed: true },
   { route: "POST /api/employee-events", allowed: true },
+  { route: "POST /api/consents", allowed: true },
   { route: "GET /api/procedures", allowed: true },
   { route: "GET /api/procedures/procedure-1", allowed: true },
   { route: "POST /api/procedures/procedure-1/answer", allowed: true },

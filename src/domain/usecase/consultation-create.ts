@@ -12,6 +12,7 @@ import { consultationEvidenceQuery } from "../consultation/consultation-evidence
 import { normalizeConsultationTopic } from "../consultation/consultation-topic";
 import { judgeGeneratedConsultationAnswer } from "../consultation/judge-generated-consultation-answer";
 import { retrieveConsultationEvidence } from "../consultation/retrieve-consultation-evidence";
+import { UNWRITTEN_ANSWER_BODY } from "../consultation/unwritten-answer-body";
 import type { ConsentRepository } from "./adapter-interface/repository/consent-repository";
 import type { ConsultationRepository } from "./adapter-interface/repository/consultation-repository";
 import type { ConsultationEvidenceRepository } from "./adapter-interface/repository/evidence-repository";
@@ -137,7 +138,7 @@ export async function consultationCreate(
     await ports.repository.createAnswer({
       id: ports.createId(),
       consultationId,
-      body: "確認が必要です。",
+      body: UNWRITTEN_ANSWER_BODY,
       confidence: 0,
       disposition: "needs_review",
       reasons: ["evidence_search_failed"],
@@ -158,13 +159,13 @@ export async function consultationCreate(
       disposition: "needs_review",
       reasons: ["evidence_search_failed"],
       dailyUsageAbove99Percent: false,
-      answer: { body: "確認が必要です。", confidence: 0, evidenceIds: [] },
+      answer: { body: UNWRITTEN_ANSWER_BODY, confidence: 0, evidenceIds: [] },
       evidenceIds: [],
       citations: [],
     };
   }
   let answer: ConsultationAnswer = {
-    body: "確認が必要です。",
+    body: UNWRITTEN_ANSWER_BODY,
     confidence: 0,
     citedEvidenceIds: [],
     hasContradiction: false,

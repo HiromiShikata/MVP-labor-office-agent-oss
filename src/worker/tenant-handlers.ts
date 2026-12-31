@@ -18,7 +18,7 @@ export const tenantListHandler = async (c: HandlerContext) => {
 export const tenantCreateHandler = async (c: HandlerContext) => {
   const actor = c.get("user");
   if (!actor) return c.json({ error: "forbidden" }, 403);
-  let input: { name?: unknown; ownerEmail?: unknown };
+  let input: { name?: unknown; ownerName?: unknown; ownerEmail?: unknown };
   try {
     input = await c.req.json();
   } catch {
@@ -33,10 +33,17 @@ export const tenantCreateHandler = async (c: HandlerContext) => {
       initialPasswordGenerator: new WebCryptoInitialPasswordGenerator(),
       auditEventRepository: new D1AuditEventRepository(c.env.DB),
     },
-    { actor, name: input.name, ownerEmail: input.ownerEmail },
+    { actor, name: input.name, ownerName: typeof input.ownerName === "string" ? input.ownerName : undefined, ownerEmail: input.ownerEmail },
     new Date().toISOString(),
     () => crypto.randomUUID(),
   );
   if (!result.ok) return c.json({ error: result.error }, result.error === "forbidden" ? 403 : 400);
-  return c.json({ tenant: { ...result.tenant, ownerEmail: result.owner.email }, owner: result.owner, initialPassword: result.initialPassword }, 201);
+  return c.json(
+    {
+      tenant: { ...result.tenant, ownerName: typeof input.ownerName === "string" ? input.ownerName : null, ownerEmail: result.owner.email },
+      owner: result.owner,
+      initialPassword: result.initialPassword,
+    },
+    201,
+  );
 };

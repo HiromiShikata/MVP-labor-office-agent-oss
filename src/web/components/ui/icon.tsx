@@ -30,6 +30,12 @@ const iconPaths = {
   evidenceSearchFailed: "M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12z M15 15l5 5",
   aiBudgetExhausted: "M4 7h16v13H4z M8 7V5h8v2 M8 12h8",
   humanEdit: "M4 17.5V20h2.5L18.8 7.7l-2.5-2.5z M14.8 6.2l2.5 2.5",
+  tenants: "M4 20V5h10v15 M14 9h6v11 M3 20h18 M7 9h2 M7 13h2",
+  users: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8z M4 21c0-4 4-6 8-6s8 2 8 6",
+  organizations: "M4 20V8h8v12 M12 12h8v8 M3 20h18 M7 11h1 M7 15h1 M15 15h1 M15 18h1",
+  roles: "M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z",
+  access: "M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z",
+  logout: "M9 4H5v16h4 M14 8l4 4-4 4 M18 12H9",
   fileCheck: "M14 3H6v18h12V7z M14 3v4h4 M9 14l2 2 4-4",
   send: "M22 2L11 13 M22 2l-7 20-4-9-9-4z",
 } as const;

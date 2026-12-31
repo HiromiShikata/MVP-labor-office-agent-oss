@@ -57,10 +57,12 @@ export function PortalEmployeeForm({
   onSubmit,
   onCancel,
   consentField,
+  disabled = false,
 }: {
   onSubmit: (registration: PortalEmployeeRegistration, consented: boolean) => void;
   onCancel: () => void;
   consentField: ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <form
@@ -121,7 +123,7 @@ export function PortalEmployeeForm({
         </div>
         {consentField}
         <div className="mt-4 flex gap-2">
-          <Button className={primaryButtonClassName} type="submit">
+          <Button className={primaryButtonClassName} type="submit" disabled={disabled}>
             入社を登録
           </Button>
           <Button variant="outline" className="h-8 text-sm" type="button" onClick={onCancel}>
@@ -138,11 +140,13 @@ export function PortalEmployeeRetirementForm({
   onSubmit,
   onCancel,
   consentField,
+  disabled = false,
 }: {
   employees: PortalEmployeeRecord[];
   onSubmit: (retirement: PortalEmployeeRetirement, consented: boolean) => void;
   onCancel: () => void;
   consentField: ReactNode;
+  disabled?: boolean;
 }) {
   return (
     <form
@@ -188,7 +192,7 @@ export function PortalEmployeeRetirementForm({
         </div>
         {consentField}
         <div className="mt-4 flex gap-2">
-          <Button className={primaryButtonClassName} type="submit">
+          <Button className={primaryButtonClassName} type="submit" disabled={disabled}>
             退社を登録
           </Button>
           <Button variant="outline" className="h-8 text-sm" type="button" onClick={onCancel}>

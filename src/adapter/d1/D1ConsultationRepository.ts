@@ -155,7 +155,7 @@ export class D1ConsultationRepository implements ConsultationRepository, UsageBu
   }
   async updateAnswerBody(id: string, body: string): Promise<boolean> {
     const result = await this.db
-      .prepare("UPDATE answers SET body=? WHERE consultation_id=? AND EXISTS (SELECT 1 FROM consultations WHERE id=? AND status<>'replied')")
+      .prepare("UPDATE answers SET body=?,disposition='human_edit' WHERE consultation_id=? AND EXISTS (SELECT 1 FROM consultations WHERE id=? AND status<>'replied')")
       .bind(body, id, id)
       .run();
     return result.meta.changes > 0;

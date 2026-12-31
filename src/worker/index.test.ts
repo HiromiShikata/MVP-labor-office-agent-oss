@@ -2,6 +2,7 @@ import { webcrypto } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { convertTokensToNeurons } from "../domain/ai/ai-daily-budget";
 import { WORKERS_AI_CONSULTATION_MODEL } from "../domain/ai/workers-ai-consultation-model";
+import { UNWRITTEN_ANSWER_BODY } from "../domain/consultation/unwritten-answer-body";
 
 const modelEvaluationRecord = vi.hoisted(() => ({}) as Record<string, "passed" | "failed">);
 vi.mock("../domain/ai/model-evaluation-record", async () => {
@@ -158,7 +159,10 @@ function createDatabase(initial?: {
           if (row) row.approved_by = "office";
         } else if (sql.startsWith("UPDATE answers SET body")) {
           const row = state.answers.find((item) => item.consultation_id === parameters[1] || item.consultation_id === parameters[0]);
-          if (row) row.body = parameters[0];
+          if (row) {
+            row.body = parameters[0];
+            row.disposition = "human_edit";
+          }
         } else if (sql.startsWith("INSERT INTO agent_runs")) {
           state.agentRuns.push({
             id: parameters[0],
@@ -808,6 +812,59 @@ describe("worker consultation safety", () => {
   });
 });
 
+describe("office consultation answer authorship", () => {
+  const officeEnvironment = (DB: MockDatabase) => ({
+    DB,
+    AI: {
+      async run() {
+        return {};
+      },
+    },
+    BASIC_AUTH_USERNAME: "office",
+    BASIC_AUTH_PASSWORD: "secret",
+  });
+
+  it("returns answerHumanWritten false for the unwritten stub", async () => {
+    const db = createDatabase({
+      consultations: [{ id: "consultation-stub", client_id: "client-1", subject: "相談", status: "needs_review" }],
+      answers: [{ consultation_id: "consultation-stub", body: UNWRITTEN_ANSWER_BODY, confidence: 0, disposition: "needs_review", approved_by: null }],
+    });
+    const response = await app.request("/api/consultations/consultation-stub", { headers: { authorization } }, officeEnvironment(db));
+    const data = (await response.json()) as { consultation: { answerHumanWritten?: boolean } };
+    expect(response.status).toBe(200);
+    expect(data.consultation.answerHumanWritten).toBe(false);
+  });
+
+  it("returns answerHumanWritten true after an office answer is saved", async () => {
+    const db = createDatabase({
+      consultations: [{ id: "consultation-stub", client_id: "client-1", subject: "相談", status: "needs_review" }],
+      answers: [{ consultation_id: "consultation-stub", body: UNWRITTEN_ANSWER_BODY, confidence: 0, disposition: "needs_review", approved_by: null }],
+    });
+    const edit = await app.request(
+      "/api/consultations/consultation-stub/answer",
+      { method: "PUT", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ body: "社労士が書いた回答です。" }) },
+      officeEnvironment(db),
+    );
+    expect(edit.status).toBe(200);
+    const response = await app.request("/api/consultations/consultation-stub", { headers: { authorization } }, officeEnvironment(db));
+    const data = (await response.json()) as { consultation: { answerHumanWritten?: boolean; answer?: { body?: string } } };
+    expect(response.status).toBe(200);
+    expect(data.consultation.answerHumanWritten).toBe(true);
+    expect(data.consultation.answer?.body).toBe("社労士が書いた回答です。");
+  });
+
+  it("returns answerHumanWritten false for an AI-written answer", async () => {
+    const db = createDatabase({
+      consultations: [{ id: "consultation-ai", client_id: "client-1", subject: "相談", status: "needs_review" }],
+      answers: [{ consultation_id: "consultation-ai", body: "AI が作成した回答案です。", confidence: 0.9, disposition: "needs_review", approved_by: null }],
+    });
+    const response = await app.request("/api/consultations/consultation-ai", { headers: { authorization } }, officeEnvironment(db));
+    const data = (await response.json()) as { consultation: { answerHumanWritten?: boolean } };
+    expect(response.status).toBe(200);
+    expect(data.consultation.answerHumanWritten).toBe(false);
+  });
+});
+
 describe("consultation answer edit API", () => {
   const consultation = { id: "consultation-edit", client_id: "client-1", subject: "相談", status: "needs_review" };
   const answer = { consultation_id: "consultation-edit", body: "original", confidence: 0.8, disposition: "needs_review", approved_by: null };
@@ -1394,6 +1451,30 @@ describe("worker budget and judge", () => {
     );
     expect(response.status).toBe(401);
     expect(response.headers.get("WWW-Authenticate")).toBe('Basic realm="labor-office-agent-mvp"');
+  });
+
+  it("returns answer_not_written when approving the fixed placeholder answer", async () => {
+    const db = createDatabase({
+      consultations: [{ id: "consultation-unwritten", client_id: "client-1", subject: "question", status: "needs_review" }],
+      answers: [{ consultation_id: "consultation-unwritten", body: "確認が必要です。", approved_by: null }],
+    });
+    const response = await app.request(
+      "/api/consultations/consultation-unwritten/approve",
+      { method: "POST", headers: { authorization, "X-Client-Id": "client-1" } },
+      {
+        DB: db,
+        AI: {
+          async run() {
+            return {};
+          },
+        },
+        BASIC_AUTH_USERNAME: "office",
+        BASIC_AUTH_PASSWORD: "secret",
+      },
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: "answer_not_written" });
+    expect(db.state.writes).toEqual([]);
   });
 
   it("does not approve a consultation without a client id scope", async () => {

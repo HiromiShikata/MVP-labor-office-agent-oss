@@ -228,7 +228,7 @@ describe("Owner procedure and grant candidate refresh", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.history.pushState({}, "", "/admin/procedures");
     render(<ProcedureListPage />);
-    fireEvent.click(await screen.findByLabelText("p1を選択"));
+    fireEvent.click(await screen.findByLabelText("draftedを選択"));
     fireEvent.click(screen.getByRole("button", { name: "一括承認" }));
     await waitFor(() => expect(listCalls).toBe(2));
     expect(await screen.findByText("手続きはありません")).toBeTruthy();
