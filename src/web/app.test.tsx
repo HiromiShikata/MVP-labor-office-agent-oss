@@ -40,7 +40,7 @@ describe("App client route protection", () => {
   ])("shows no tenant UI when /api/me %s", async (_failure, principalResponse) => {
     vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
     Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/admin/consultations", search: "", replace: vi.fn() } });
-    const fetchMock = vi.fn(principalResponse);
+    const fetchMock = vi.fn<(input: RequestInfo | URL, init?: RequestInit) => Promise<Response>>(principalResponse);
     vi.stubGlobal("fetch", fetchMock);
 
     render(<App />);
