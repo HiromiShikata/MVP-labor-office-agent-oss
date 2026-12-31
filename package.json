@@ -13,18 +13,18 @@
     "eval:retrieval": "tsx scripts/run-retrieval-eval.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "1.23.0",
-    "hono": "5.0.3"
+    "@anthropic-ai/sdk": "1.25.0",
+    "hono": "5.0.7"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
-    "@cloudflare/workers-types": "5.20261217.1",
+    "@biomejs/biome": "2.6.12",
+    "@cloudflare/workers-types": "5.20261229.1",
     "@types/node": "26.6.12",
-    "tsx": "4.23.16",
+    "tsx": "4.23.18",
     "typescript": "7.1.2",
-    "vite": "8.4.4",
+    "vite": "8.4.6",
     "vitest": "5.1.2",
-    "wrangler": "4.176.0"
+    "wrangler": "4.177.0"
   },
   "overrides": {
     "ws": "8.23.4"
