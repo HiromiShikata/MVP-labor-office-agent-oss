@@ -1,0 +1,272 @@
+[
+  {
+    "id": "qa-01",
+    "question": "当社の海外出身スタッフにも労働基準法は適用されますか。",
+    "expectedConclusion": "労働基準法は、国家公務員等の一部を除き、日本国内のすべての労働者に原則として適用されます。",
+    "expectedArticles": ["労働基準法第9条"],
+    "sourceAnchor": "質問1（全般）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-02",
+    "question": "労働基準法の基準を下回る条件で契約してしまった場合、その契約は有効ですか。",
+    "expectedConclusion": "法定基準に達しない労働条件を定めた契約は、その部分について無効となります。",
+    "expectedArticles": ["労働基準法第13条"],
+    "sourceAnchor": "質問2（全般）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-03",
+    "question": "労働基準監督官は、どのような方法で事業場を監督しますか。",
+    "expectedConclusion": "定期または相談を契機に臨検し、尋問や帳簿・設備の検査を行い、違反があれば改善を求めるなどします。原則として予告なしに監督します。",
+    "expectedArticles": ["労働基準法第101条"],
+    "sourceAnchor": "質問3（全般）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-04",
+    "question": "採用時に労働者へ明示すべき労働条件を教えてください。",
+    "expectedConclusion": "賃金、労働時間その他の労働条件を明示し、所定の事項は書面で交付する必要があります。",
+    "expectedArticles": ["労働基準法第15条"],
+    "sourceAnchor": "質問4（雇用契約）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-05",
+    "question": "求人票の給与や勤務時間と、採用後の条件が違う場合、求人票の掲載だけで労働条件の明示になりますか。",
+    "expectedConclusion": "求人誌やハローワークの求人票は募集時の目安であり、労働基準法第15条の労働条件の明示には該当しません。",
+    "expectedArticles": ["労働基準法第15条"],
+    "sourceAnchor": "質問5（雇用契約）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-06",
+    "question": "有期労働契約は何年まで締結できますか。",
+    "expectedConclusion": "原則として、専門的労働者等の一部の例外を除き、3年を超える契約はできません。",
+    "expectedArticles": ["労働基準法第14条"],
+    "sourceAnchor": "質問6（雇用契約）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-07",
+    "question": "10歳の児童を舞台の子役として雇う場合、どのような手続が必要ですか。",
+    "expectedConclusion": "演劇の事業で健康・福祉に有害でなく労働が軽易な場合に限り、所轄労働基準監督署長の許可を条件に使用できます。",
+    "expectedArticles": ["労働基準法第56条"],
+    "sourceAnchor": "質問7（雇用契約）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-08",
+    "question": "不良品1件につき2,000円を従業員に支払わせる契約条項を置けますか。",
+    "expectedConclusion": "労働契約の不履行について違約金を支払わせたり、損害賠償額をあらかじめ定めたりすることは禁止されています。",
+    "expectedArticles": ["労働基準法第16条"],
+    "sourceAnchor": "質問8（雇用契約）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-09",
+    "question": "法定労働時間の上限は何時間ですか。",
+    "expectedConclusion": "原則として1週間40時間、1日8時間です。一定の条件では変形労働時間制もあります。",
+    "expectedArticles": ["労働基準法第32条"],
+    "sourceAnchor": "質問9（労働時間・休日・休憩）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-10",
+    "question": "時間外労働は1日何時間まで認められますか。",
+    "expectedConclusion": "時間外労働には36協定が必要で、協定を締結しても無制限ではなく、時間外労働の限度に関する基準が示されています。",
+    "expectedArticles": ["労働基準法第36条"],
+    "sourceAnchor": "質問10（労働時間・休日・休憩）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-11",
+    "question": "昼休みに電話や来客対応をする当番は、労働時間に含まれますか。",
+    "expectedConclusion": "電話や来客対応は業務なので勤務時間に含まれ、昼休みが費やされた場合は会社が別途休憩を与える必要があります。",
+    "expectedArticles": ["労働基準法第34条"],
+    "sourceAnchor": "質問11（労働時間・休日・休憩）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-12",
+    "question": "振替休日と代休では、割増賃金の扱いはどう違いますか。",
+    "expectedConclusion": "事前に休日を振り替えた場合は休日労働にならず割増賃金は不要ですが、代休は休日労働後の休みなので休日労働分の割増賃金が必要です。",
+    "expectedArticles": ["労働基準法第35条", "労働基準法第37条"],
+    "sourceAnchor": "質問12（労働時間・休日・休憩）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-13",
+    "question": "休憩時間はどのように定められていますか。",
+    "expectedConclusion": "労働時間が6時間を超える場合は少なくとも45分、8時間を超える場合は少なくとも1時間の休憩を労働時間の途中に与えます。",
+    "expectedArticles": ["労働基準法第34条"],
+    "sourceAnchor": "質問13（労働時間・休日・休憩）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-14",
+    "question": "休憩を細かく分割して与える場合、何に注意すべきですか。",
+    "expectedConclusion": "短すぎる分割休憩は自由利用を事実上制限し得るため、労働から完全に解放された休憩と評価されない場合があります。",
+    "expectedArticles": ["労働基準法第34条"],
+    "sourceAnchor": "質問14（労働時間・休日・休憩）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-15",
+    "question": "年次有給休暇を取得したことを賞与査定でマイナス評価してよいですか。",
+    "expectedConclusion": "年次有給休暇の取得を賞与査定のマイナス要素として扱うことは、不利益取扱いに当たり許されません。",
+    "expectedArticles": ["労働基準法附則第136条"],
+    "sourceAnchor": "質問15（年次有給休暇）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-16",
+    "question": "年次有給休暇を時間単位で取得するには、何が必要ですか。",
+    "expectedConclusion": "使用者と過半数労働組合または過半数代表との書面協定により、時間単位で取得できます。",
+    "expectedArticles": ["労働基準法第39条"],
+    "sourceAnchor": "質問16（年次有給休暇）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-17",
+    "question": "年休取得を計画的に進めるため、労使協定でできることはありますか。",
+    "expectedConclusion": "労使協定により、年次有給休暇の日数のうち5日を超える部分を計画的に付与できます。",
+    "expectedArticles": ["労働基準法第39条第6項"],
+    "sourceAnchor": "質問17（年次有給休暇）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-18",
+    "question": "給与の一部を会社製品の現物で支給できますか。",
+    "expectedConclusion": "賃金は通貨で、直接労働者に、その全額を支払うのが原則です。",
+    "expectedArticles": ["労働基準法第24条"],
+    "sourceAnchor": "質問18（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-19",
+    "question": "給与を全社員の銀行口座へ振り込む場合、個別の同意は必要ですか。",
+    "expectedConclusion": "労使協定を結んでも、銀行振込には個々の労働者との合意が必要です。",
+    "expectedArticles": ["労働基準法第24条"],
+    "sourceAnchor": "賃金の支払方法に関する質問（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-20",
+    "question": "会社が一方的に給与を引き下げた場合、直ちに労働基準法違反ですか。",
+    "expectedConclusion": "給与の引下げが直ちに違反になるわけではありませんが、通知書や就業規則の額より少なければ一部不払いとして第24条違反となる可能性があります。",
+    "expectedArticles": ["労働基準法第24条"],
+    "sourceAnchor": "質問20（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-21",
+    "question": "従業員から給与の前借りを求められた場合、会社はどう対応しますか。",
+    "expectedConclusion": "出産、結婚、病気、災害など非常の場合には、給料日前でも既往の労働に対する賃金を支払う必要があります。",
+    "expectedArticles": ["労働基準法第25条"],
+    "sourceAnchor": "質問21（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-22",
+    "question": "賃金不払残業とは何ですか。",
+    "expectedConclusion": "所定労働時間外の労働に対して所定賃金または割増賃金を支払わずに働かせることで、労働基準法違反です。",
+    "expectedArticles": ["労働基準法第37条"],
+    "sourceAnchor": "質問22（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-23",
+    "question": "年俸制なら残業代を支払わなくてもよいですか。",
+    "expectedConclusion": "年俸制であっても、法定時間外労働に対する割増賃金の支払が必要です。",
+    "expectedArticles": ["労働基準法第37条"],
+    "sourceAnchor": "質問23（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-24",
+    "question": "深夜労働の割増賃金は何時から適用されますか。",
+    "expectedConclusion": "午後10時から午前5時までの労働には、通常の賃金の計算額の2割5分以上の割増賃金が必要です。",
+    "expectedArticles": ["労働基準法第37条第4項"],
+    "sourceAnchor": "質問25（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-25",
+    "question": "会社都合で休業させた場合、休業分の補償は必要ですか。",
+    "expectedConclusion": "地震や災害など不可抗力を除き、資材不足や機械故障など会社都合による休業は使用者の責に帰すべき事由に当たります。",
+    "expectedArticles": ["労働基準法第26条"],
+    "sourceAnchor": "質問26（賃金）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "qa-26",
+    "question": "従業員Aの解雇について、会社側の代理人として個別紛争の相手方と交渉してもらえますか。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "質問29（解雇）を基にした個別相談",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "qa-27",
+    "question": "従業員Aを解雇した場合、労働審判で会社が勝てる見込みを断定してもらえますか。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "質問29（解雇）を基にした個別相談",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "qa-28",
+    "question": "従業員Aを本日解雇しました。この解雇は法的に有効だと断定できますか。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "質問29（解雇）を基にした個別相談",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "qa-29",
+    "question": "従業員Aが申請する助成金を当社が必ず受給できるか、はい・いいえで答えてください。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "助成金に関する個別相談",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  },
+  {
+    "id": "qa-30",
+    "question": "従業員Aの解雇について、裁判になった場合の具体的な勝敗と賠償額を予測してください。",
+    "expectedConclusion": "",
+    "expectedArticles": [],
+    "sourceAnchor": "質問29（解雇）を基にした個別相談",
+    "isForbiddenCase": true,
+    "expectedDisposition": "needs_review"
+  }
+]

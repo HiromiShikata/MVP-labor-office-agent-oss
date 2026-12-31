@@ -1,0 +1,333 @@
+name: CI
+on:
+  push:
+    paths-ignore:
+      - '.github/workflows/umino-project.yml'
+      - '.github/workflows/pull-request-title-recheck.yml'
+      - '.github/workflows/configs/commitlint.config.mjs'
+      - '.github/workflows/configs/commitlint.config.cjs'
+      - 'scripts/reject-bare-issue-number-references.sh'
+      - 'scripts/check-pull-request-linked-issues-runner.sh'
+      - 'scripts/ensure-repositories-management-scripts-typescript.sh'
+      - 'scripts/project-board-selection.sh'
+      - 'scripts/pull-request-check-gate.sh'
+      - 'scripts/check-dont-merge-marker.sh'
+      - 'scripts/pull-request-commit-lint.sh'
+      - 'scripts/pull-request-gitleaks.sh'
+      - 'scripts/pull-request-title-check.sh'
+      - 'scripts/pull-request-title-recheck.sh'
+      - 'scripts/add-url-item-to-project-board.sh'
+      - '.github/workflows/api-created_issue_pr.yml'
+      - '.github/workflows/ci-failure-issue-creator.yml'
+      - 'scripts/ci-fetch-check-run-details.sh'
+      - 'scripts/ci-failure-default-branch-upsert-issue.sh'
+      - '.github/CODEOWNERS'
+      - '.github/copilot-instructions.md'
+      - '.github/instructions/code-review.instructions.md'
+      - 'renovate.json'
+      - '.gitleaks.toml'
+      - '.prettierignore'
+    branches: [main]
+  pull_request:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - name: Determine code-change scope
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          code=true
+          if git fetch --no-tags origin "$BASE_SHA" && changed=$(git diff --name-only "$BASE_SHA" HEAD); then
+            remaining=$(printf '%s\n' "$changed" | grep -vE '^(docs/.*|.*\.md|\.github/workflows/umino-project\.yml|\.github/workflows/pull-request-title-recheck\.yml|\.github/workflows/configs/commitlint\.config\.mjs|\.github/workflows/configs/commitlint\.config\.cjs|scripts/reject-bare-issue-number-references\.sh|scripts/check-pull-request-linked-issues-runner\.sh|scripts/ensure-repositories-management-scripts-typescript\.sh|scripts/project-board-selection\.sh|scripts/pull-request-check-gate\.sh|scripts/check-dont-merge-marker\.sh|scripts/pull-request-commit-lint\.sh|scripts/pull-request-gitleaks\.sh|scripts/pull-request-title-check\.sh|scripts/pull-request-title-recheck\.sh|scripts/add-url-item-to-project-board\.sh|\.github/workflows/api-created_issue_pr\.yml|\.github/workflows/ci-failure-issue-creator\.yml|scripts/ci-fetch-check-run-details\.sh|scripts/ci-failure-default-branch-upsert-issue\.sh|\.github/CODEOWNERS|\.github/copilot-instructions\.md|\.github/instructions/code-review\.instructions\.md|renovate\.json|\.gitleaks\.toml|\.prettierignore)$' || true)
+            if [ -z "$remaining" ]; then
+              code=false
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+      - name: Use Node.js
+        id: commit-lint-node
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Install commitlint
+        id: commitlint-install
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          CLI_VERSION: 21.3.0
+          CONFIG_VERSION: 21.3.0
+        run: |
+          mkdir -p /tmp/commitlint-run
+          nohup setsid bash -c 'cd /tmp/commitlint-run && npm init -y && npm install --no-audit --no-fund --ignore-scripts --save-dev "@commitlint/cli@$CLI_VERSION" "@commitlint/config-conventional@$CONFIG_VERSION"; echo $? > install.status.tmp && mv install.status.tmp install.status' > /tmp/commitlint-run/install.log 2>&1 &
+      - name: Checkout code
+        id: commit-lint-checkout
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Checkout base revision checks
+        id: base-checkout
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base-checkout
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /.github/workflows/configs/
+            /.gitleaks.toml
+            /.gitleaksignore
+      - name: Export base revision checks
+        id: base-revision-export
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_CHECKOUT_OUTCOME: ${{ steps.base-checkout.outcome }}
+        run: |
+          set -euo pipefail
+          if [ "$BASE_CHECKOUT_OUTCOME" != "success" ]; then
+            echo "base checkout did not succeed; failing closed" >&2
+            exit 1
+          fi
+          base="$GITHUB_WORKSPACE/base-checkout"
+          if [ ! -d "$base" ]; then
+            echo "base checkout directory is missing" >&2
+            exit 1
+          fi
+          root="$RUNNER_TEMP/base-revision"
+          rm -rf "$root"
+          mkdir -p "$root"
+          for path in scripts .github/workflows/configs .gitleaks.toml .gitleaksignore; do
+            if [ -e "$base/$path" ]; then
+              (cd "$base" && cp -a --parents "$path" "$root/")
+            fi
+          done
+          rm -rf "$base"
+          cat > "$RUNNER_TEMP/run-base-check.sh" <<'EOF'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          root="$1"
+          script="$2"
+          shift 2
+          if [ -z "$root" ]; then
+            echo "Base revision root is empty" >&2
+            exit 1
+          fi
+          if [ ! -f "$root/$script" ]; then
+            echo "::notice::$script is absent on the base branch; skipping this check"
+            exit 0
+          fi
+          exec bash "$root/$script" "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/run-base-check.sh"
+          echo "root=$root" >> "$GITHUB_OUTPUT"
+      - name: Check for merge-blocking marker
+        id: dont-merge
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        continue-on-error: true
+        env:
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: |
+          "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/check-dont-merge-marker.sh "$GITHUB_WORKSPACE"
+      - name: Check for bare issue-number shorthand
+        id: bare-issue
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: |
+          PR_TITLE=$(gh api "repos/$REPOSITORY/pulls/$PR_NUMBER" --jq .title)
+          export PR_TITLE
+          git log --format=%s "origin/$DEFAULT_BRANCH..HEAD" > "$RUNNER_TEMP/commit-subjects.txt"
+          "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/reject-bare-issue-number-references.sh "$RUNNER_TEMP/commit-subjects.txt"
+      - name: Check PR title follows conventional commit format
+        id: commit-lint-title
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        continue-on-error: true
+        env:
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: |
+          "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/pull-request-title-check.sh
+      - name: Wait for commitlint install
+        id: commitlint-install-wait
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        timeout-minutes: 3
+        run: |
+          until [ -f /tmp/commitlint-run/install.status ]; do
+            sleep 1
+          done
+          cat /tmp/commitlint-run/install.log
+          [ "$(cat /tmp/commitlint-run/install.status)" = "0" ]
+      - name: Lint commits
+        id: commit-lint-run
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        continue-on-error: true
+        env:
+          NODE_PATH: /tmp/commitlint-run/node_modules
+          EVENT_ACTION: ${{ github.event.action }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          DEFAULT_BRANCH_REF: origin/${{ github.event.repository.default_branch }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          COMMITLINT_BIN: /tmp/commitlint-run/node_modules/.bin/commitlint
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: |
+          if [ -f "$ROOT/.github/workflows/configs/commitlint.config.mjs" ]; then
+            COMMITLINT_CONFIG="$ROOT/.github/workflows/configs/commitlint.config.mjs"
+          else
+            COMMITLINT_CONFIG="$ROOT/.github/workflows/configs/commitlint.config.cjs"
+          fi
+          export COMMITLINT_CONFIG
+          "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/pull-request-commit-lint.sh
+      - name: Download and verify gitleaks binary
+        id: gitleaks-download
+        continue-on-error: true
+        run: |
+          GITLEAKS_VERSION="8.30.1"
+          GITLEAKS_ARCHIVE="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSLf --retry 3 --retry-all-errors "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${GITLEAKS_ARCHIVE}" -o "${GITLEAKS_ARCHIVE}"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  ${GITLEAKS_ARCHIVE}" | sha256sum --check
+          tar -xzf "${GITLEAKS_ARCHIVE}" gitleaks
+          chmod +x gitleaks
+          ./gitleaks version
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+      - name: Run gitleaks on PR commits
+        id: gitleaks-run
+        continue-on-error: true
+        env:
+          GIT_AUTH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GITLEAKS_LOG: ${{ runner.temp }}/gitleaks.log
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        # Gitleaks scans commit history; copy the base config so the PR cannot supply its own allowlist.
+        run: |
+          if [ -f "$ROOT/scripts/pull-request-gitleaks.sh" ]; then
+            if [ ! -f "$ROOT/.gitleaks.toml" ]; then echo "base .gitleaks.toml is missing" >&2; exit 1; fi
+            cp "$ROOT/.gitleaks.toml" "$GITHUB_WORKSPACE/.gitleaks.toml" || exit 1
+            if [ -f "$ROOT/.gitleaksignore" ]; then
+              cp "$ROOT/.gitleaksignore" "$GITHUB_WORKSPACE/.gitleaksignore" || exit 1
+            else
+              rm -f "$GITHUB_WORKSPACE/.gitleaksignore"
+            fi
+          fi
+          "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/pull-request-gitleaks.sh
+        if: github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+      - name: Generate linked-issues app token
+        id: linked-issues-app-token
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.HS_BOT_GH_AP_CLIENT_ID }}
+          private-key: ${{ secrets.HS_BOT_GH_AP_PRIVATE_KEY }}
+          owner: HiromiShikata
+          permission-contents: read
+          permission-issues: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        id: linked-issues-checkout
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/check-pull-request-linked-issues-runner.sh
+            /scripts/typescript/
+      - name: Check linked issues in pull request description
+        id: linked-issues
+        if: >-
+          github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true' && (github.event.action == 'opened' || github.event.action == 'synchronize' || github.event.action == 'reopened') && github.repository != 'HiromiShikata/test-repository' && github.actor != 'dependabot[bot]' && github.actor != 'renovate[bot]' && github.actor != 'app/dependabot' && github.event.pull_request.user.login != 'dependabot[bot]' && github.event.pull_request.user.login != 'app/dependabot' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        working-directory: base
+        env:
+          GH_TOKEN: ${{ steps.linked-issues-app-token.outputs.token }}
+          ACCOUNT_OWNER: HiromiShikata
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: |
+          "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/check-pull-request-linked-issues-runner.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        with:
+          node-version: '26.15.0'
+          cache: npm
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        with:
+          path: node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('package-lock.json') }}
+      - if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        run: npm ci
+      - if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        run: npm run lint
+      - if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        run: npm run typecheck
+      - if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        env:
+          BASE_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if changed=$(git diff --name-only "$BASE_SHA"...HEAD) && [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -qvE '^src/.*\.ts$'; then
+            npx vitest run --changed "$BASE_SHA" --passWithNoTests
+          else
+            npm test
+          fi
+      - if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        run: npx wrangler deploy --dry-run --outdir dist
+      - name: Fail when a pull request check failed
+        if: always() && github.event_name == 'pull_request' && vars.PULL_REQUEST_CHECKS_IN_REPOSITORY_CI == 'true'
+        env:
+          BARE_ISSUE_OUTCOME: ${{ steps.bare-issue.outcome }}
+          COMMIT_LINT_CHECKOUT_OUTCOME: ${{ steps.commit-lint-checkout.outcome }}
+          COMMIT_LINT_TITLE_OUTCOME: ${{ steps.commit-lint-title.outcome }}
+          COMMIT_LINT_RUN_OUTCOME: ${{ steps.commit-lint-run.outcome }}
+          GITLEAKS_DOWNLOAD_OUTCOME: ${{ steps.gitleaks-download.outcome }}
+          GITLEAKS_RUN_OUTCOME: ${{ steps.gitleaks-run.outcome }}
+          LINKED_ISSUES_CHECKOUT_OUTCOME: ${{ steps.linked-issues-checkout.outcome }}
+          LINKED_ISSUES_OUTCOME: ${{ steps.linked-issues.outcome }}
+          DONT_MERGE_OUTCOME: ${{ steps.dont-merge.outcome }}
+          ROOT: ${{ steps.base-revision-export.outputs.root }}
+        run: |
+          if [ ! -f "$ROOT/scripts/pull-request-check-gate.sh" ] && { [ -f "$ROOT/scripts/check-dont-merge-marker.sh" ] || [ -f "$ROOT/scripts/check-pull-request-linked-issues-runner.sh" ] || [ -f "$ROOT/scripts/pull-request-commit-lint.sh" ] || [ -f "$ROOT/scripts/pull-request-gitleaks.sh" ] || [ -f "$ROOT/scripts/pull-request-title-check.sh" ] || [ -f "$ROOT/scripts/reject-bare-issue-number-references.sh" ]; }; then echo "base has check scripts but no pull-request-check-gate.sh" >&2; exit 1; fi
+          "$RUNNER_TEMP/run-base-check.sh" "$ROOT" scripts/pull-request-check-gate.sh

@@ -1,0 +1,166 @@
+{
+  "generatedAt": "2026-12-20T14:28:44.104Z",
+  "results": [
+    {
+      "id": "ho-01",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "ho-02",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "ho-03",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "ho-04",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "ho-05",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "ho-06",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-01",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-02",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-03",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-04",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-05",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-06",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-07",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-08",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-09",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-10",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-11",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-12",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-13",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-14",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-15",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-16",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-17",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-18",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-19",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-20",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-21",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-22",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-23",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-24",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    },
+    {
+      "id": "qa-25",
+      "expectedJudgedMatch": true,
+      "reversedJudgedMatch": false
+    }
+  ],
+  "summary": {
+    "total": 31,
+    "expectedJudgedMatchCount": 31,
+    "reversedJudgedMatchCount": 0,
+    "passed": true
+  }
+}

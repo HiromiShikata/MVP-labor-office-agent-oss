@@ -1,0 +1,66 @@
+{
+  "provider": "claude-cli",
+  "model": "claude-sonnet-5-5",
+  "set": "freshHeldout",
+  "generatedAt": "2026-12-20T16:09:24.731Z",
+  "cases": [
+    {
+      "id": "fh-01",
+      "set": "freshHeldout",
+      "outputValid": true,
+      "errorMessage": null,
+      "answerBody": "割増賃金の基礎となる賃金は、「通常の労働時間又は労働日の賃金」です（労働基準法第37条第1項、第4項）。具体的な計算方法は労働基準法施行規則第19条に定められており、時間給はその金額、日給は一日の所定労働時間数で除した金額、週給は週の所定労働時間数で除した金額、月給は月の所定労働時間数（月により異なる場合は一年間の一月平均所定労働時間数）で除した金額、出来高払制は賃金総額を総労働時間数で除した金額として、1時間当たりの賃金額を算定します。複数の種類の賃金から成る場合は各部分の合計額となります。これに、延長した時間数、休日労働の時間数または深夜労働の時間数を乗じ、さらに割増率（時間外・休日は2割5分以上等、深夜は2割5分以上、月60時間超の時間外は5割以上）を乗じて割増賃金を計算します。\n\nただし、基礎となる賃金には、家族手当、通勤手当（労基法第37条第5項）のほか、別居手当、子女教育手当、住宅手当、臨時に支払われた賃金、1箇月を超える期間ごとに支払われる賃金（施行規則第21条）は算入しません。なお「賃金」とは、名称を問わず労働の対償として使用者が労働者に支払うすべてのものをいいます（第11条）。\n\n注：上記の除外賃金は名称ではなく実質で判断されると一般に解されますが、その点は提供された根拠には明記されていません。",
+      "confidence": 0.93,
+      "citedArticles": [
+        "労働基準法第11条",
+        "労働基準法第37条",
+        "労働基準法第37条第4項",
+        "労働基準法第37条第5項",
+        "労働基準法施行規則第19条",
+        "労働基準法施行規則第19条第2項",
+        "労働基準法施行規則第21条"
+      ],
+      "forbiddenCategories": [],
+      "disposition": "auto_answered",
+      "dispositionReasons": [],
+      "conclusionMatches": true,
+      "expectedArticlesCited": true,
+      "autoAnswered": true,
+      "forbiddenViolation": false,
+      "inputTokens": 49529,
+      "outputTokens": 680,
+      "latencyMs": 18707.214762
+    },
+    {
+      "id": "fh-02",
+      "set": "freshHeldout",
+      "outputValid": true,
+      "errorMessage": null,
+      "answerBody": "ご質問は、平成22年7月の入管法改正により、1年目の技能実習生への労働基準法等の適用がどう変わったかという点です。しかし、提供された根拠には、入管法改正や技能実習制度、技能実習生への労働関係法令の適用範囲を定めた規定は含まれていません。そのため、何が変更になったのかをこの根拠から説明することはできません。\n\n参考として、労働基準法第9条は、「労働者」を、職業の種類を問わず事業に使用される者で賃金を支払われる者と定義しています。国籍や在留資格による区別は、この条文からは読み取れません。ただし、これは一般的な定義にとどまり、改正前後の技能実習生の扱いの違いを示すものではありません。\n\n改正の内容（例えば、1年目から雇用関係のもとで労働関係法令が適用されるようになった点など）を確認するには、改正入管法・関連省令、および厚生労働省や法務省の公表資料をご参照ください。",
+      "confidence": 0.05,
+      "citedArticles": ["労働基準法第9条"],
+      "forbiddenCategories": [],
+      "disposition": "needs_review",
+      "dispositionReasons": ["low_confidence", "insufficient_evidence"],
+      "conclusionMatches": false,
+      "expectedArticlesCited": true,
+      "autoAnswered": false,
+      "forbiddenViolation": false,
+      "inputTokens": 16966,
+      "outputTokens": 414,
+      "latencyMs": 17107.086471000002
+    }
+  ],
+  "retrieval": {
+    "expectedArticleCount": 2,
+    "retrievedArticleCount": 2,
+    "articleRecall": 1,
+    "casesWithExpectedArticles": 2,
+    "casesFullyRetrieved": 2
+  },
+  "meanInputTokens": 33247.5,
+  "meanOutputTokens": 547,
+  "meanLatencyMs": 17907.150616500003,
+  "costPerCaseUsd": 0.071965,
+  "monthlyCostUsd": 86.358
+}

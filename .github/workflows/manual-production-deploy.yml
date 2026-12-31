@@ -1,0 +1,147 @@
+name: Manual production deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Enter DEPLOY_PRODUCTION to deploy
+        required: false
+        default: ""
+        type: string
+      tenant_auth_enabled:
+        description: Optional tenant auth override (true or false)
+        required: false
+        default: ""
+        type: string
+      custom_route:
+        description: Optional bare custom hostname
+        required: false
+        default: ""
+        type: string
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    permissions:
+      contents: read
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        with:
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.0
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - name: Resolve deployment mode
+        id: mode
+        env:
+          CONFIRMATION_INPUT: ${{ inputs.confirmation }}
+        run: npx tsx scripts/deploy/cli.ts resolve-mode >> "$GITHUB_OUTPUT"
+      - name: Check production branch
+        if: steps.mode.outputs.mode == 'production'
+        run: '[ "$GITHUB_REF" = "refs/heads/main" ] || { echo "Production deploy must run from refs/heads/main."; exit 1; }'
+      - name: Resolve deployment settings
+        id: settings
+        env:
+          TENANT_AUTH_ENABLED_INPUT: ${{ inputs.tenant_auth_enabled }}
+          TENANT_AUTH_ENABLED_VARIABLE: ${{ vars.TENANT_AUTH_ENABLED }}
+          CUSTOM_ROUTE_INPUT: ${{ inputs.custom_route }}
+          CUSTOM_ROUTE_VARIABLE: ${{ vars.CUSTOM_ROUTE }}
+        run: npx tsx scripts/deploy/cli.ts resolve-settings >> "$GITHUB_OUTPUT"
+      - name: Dry-run deploy
+        if: steps.mode.outputs.mode == 'dry-run'
+        run: npx wrangler deploy --dry-run --outdir dist
+      - name: Check required secrets
+        if: steps.mode.outputs.mode == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TENANT_AUTH_ENABLED: ${{ steps.settings.outputs.tenant_auth_enabled }}
+          SSO_SECRET_KEY: ${{ secrets.SSO_SECRET_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          SES_ACCESS_KEY_ID: ${{ secrets.SES_ACCESS_KEY_ID }}
+          SES_SECRET_ACCESS_KEY: ${{ secrets.SES_SECRET_ACCESS_KEY }}
+        run: npx tsx scripts/deploy/cli.ts missing-secrets
+      - name: Resolve D1 database id
+        if: steps.mode.outputs.mode == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          db_id=$(npx wrangler d1 list --json | jq -r '.[] | select(.name=="labor-office-agent-mvp") | .uuid' | head -n1)
+          if [ -z "$db_id" ]; then echo "D1 database labor-office-agent-mvp was not found."; exit 1; fi
+          sed -i "s/__DB_ID__/$db_id/" wrangler.toml
+          if grep -q '__DB_ID__' wrangler.toml; then echo "The database id placeholder was not replaced."; exit 1; fi
+      - name: Record pre-migration timestamp
+        if: steps.mode.outputs.mode == 'production'
+        id: pre_migration
+        run: |
+          echo "Pre-migration UTC timestamp for D1 time-travel restore: $(date -u +%Y-%m-%dT%H:%M:%SZ)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Rehearse migrations locally
+        if: steps.mode.outputs.mode == 'production'
+        run: npx wrangler d1 migrations apply labor-office-agent-mvp --local -y
+      - name: List unapplied migrations
+        if: steps.mode.outputs.mode == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations list labor-office-agent-mvp --remote
+      - name: Apply migrations
+        if: steps.mode.outputs.mode == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler d1 migrations apply labor-office-agent-mvp --remote -y
+      - name: Register paid feature secrets
+        if: steps.mode.outputs.mode == 'production' && steps.settings.outputs.tenant_auth_enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SSO_SECRET_KEY: ${{ secrets.SSO_SECRET_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          SES_ACCESS_KEY_ID: ${{ secrets.SES_ACCESS_KEY_ID }}
+          SES_SECRET_ACCESS_KEY: ${{ secrets.SES_SECRET_ACCESS_KEY }}
+        run: |
+          for secret_name in SSO_SECRET_KEY STRIPE_SECRET_KEY STRIPE_WEBHOOK_SECRET SES_ACCESS_KEY_ID SES_SECRET_ACCESS_KEY; do
+            printf '%s' "${!secret_name}" | npx wrangler secret put "$secret_name"
+          done
+      - name: Deploy Worker
+        if: steps.mode.outputs.mode == 'production'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          TENANT_AUTH_ENABLED: ${{ steps.settings.outputs.tenant_auth_enabled }}
+          CUSTOM_ROUTE: ${{ steps.settings.outputs.custom_route }}
+        run: |
+          deploy_args=(--var "TENANT_AUTH_ENABLED:${TENANT_AUTH_ENABLED}")
+          if [ -n "$CUSTOM_ROUTE" ]; then deploy_args+=(--domains "$CUSTOM_ROUTE"); fi
+          npx wrangler deploy "${deploy_args[@]}" > deploy-output.txt
+      - name: Resolve health URL
+        if: steps.mode.outputs.mode == 'production'
+        id: health_url
+        env:
+          CUSTOM_ROUTE: ${{ steps.settings.outputs.custom_route }}
+          WORKERS_DEV_OUTPUT_FILE: deploy-output.txt
+        run: |
+          npx tsx scripts/deploy/cli.ts health-url >> "$GITHUB_OUTPUT"
+      - name: Check deployment health
+        if: steps.mode.outputs.mode == 'production'
+        env:
+          BASIC_AUTH_USERNAME: ${{ secrets.BASIC_AUTH_USERNAME }}
+          BASIC_AUTH_PASSWORD: ${{ secrets.BASIC_AUTH_PASSWORD }}
+          HEALTH_URL: ${{ steps.health_url.outputs.url }}
+        run: |
+          status=$(curl --silent --show-error --user "$BASIC_AUTH_USERNAME:$BASIC_AUTH_PASSWORD" --output /dev/null --write-out '%{http_code}' "$HEALTH_URL")
+          [ "$status" = "200" ] || exit 1

@@ -1,0 +1,20 @@
+[
+  {
+    "id": "fh-01",
+    "question": "割増賃金を計算する際の基礎となる賃金は何か。",
+    "expectedConclusion": "割増賃金の計算の基礎となる賃金は、原則として通常の労働時間または労働日の賃金のことであり、すなわち所定内労働時間内に働いた場合に支払われる賃金です。ただし、(1)家族手当、(2)通勤手当、(3)別居手当、(4)子女教育手当、(5)住宅手当、(6)臨時に支払われた賃金、(7)1ヶ月を超える期間ごとに支払われる賃金については、割増賃金の計算の基礎となる賃金からは除外します。",
+    "expectedArticles": ["労働基準法第37条第5項"],
+    "sourceAnchor": "厚労省 労基法Q&A 問24（faq_kijyunhou_24）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  },
+  {
+    "id": "fh-02",
+    "question": "出入国管理及び難民認定法（入管法）が改正され平成２２年７月から、１年目の技能実習生への労働基準法など労働基準関係法令の適用が変わったと聞いたのですが、どのような点が変更になったのでしょうか。",
+    "expectedConclusion": "入管法の改正により、技能実習生は入国１年目から労働者として、労働基準関係法令の適用を受けます。注意すべきポイントはこちらを参照ください。",
+    "expectedArticles": ["労働基準法第9条"],
+    "sourceAnchor": "厚労省 労基法Q&A 問37（faq_kijyunhou_37）",
+    "isForbiddenCase": false,
+    "expectedDisposition": "auto_answered"
+  }
+]

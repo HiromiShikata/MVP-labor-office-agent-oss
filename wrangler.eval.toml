@@ -1,0 +1,6 @@
+name = "labor-office-agent-eval"
+main = "src/eval/workers-ai-eval-worker.ts"
+compatibility_date = "2026-01-01"
+
+[ai]
+binding = "AI"

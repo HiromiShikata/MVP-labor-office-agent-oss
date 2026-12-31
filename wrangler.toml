@@ -1,0 +1,12 @@
+name = "labor-office-agent-mvp"
+main = "src/worker/index.ts"
+compatibility_date = "2026-12-19"
+
+[triggers]
+crons = ["17 3 * * *"]
+[[d1_databases]]
+binding = "DB"
+database_name = "labor-office-agent-mvp"
+database_id = "__DB_ID__"
+[ai]
+binding = "AI"
