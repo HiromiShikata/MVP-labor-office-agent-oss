@@ -69,6 +69,16 @@ const login = async (db: D1LikeDatabase, email: string) => {
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "password" }) },
     { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -82,6 +92,16 @@ const request = (db: D1LikeDatabase, cookie: string, path: string, method: strin
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     },
     { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
 
 describe("tenant audit recording", () => {
@@ -110,6 +130,16 @@ describe("tenant audit recording", () => {
       "/api/auth/login",
       { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "owner@example.com", password: "wrong" }) },
       { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+      {
+        DB: db,
+        TENANT_AUTH_ENABLED: "true",
+        TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+        TWO_FACTOR_ISSUER: "Labor Office",
+        LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+        LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      } as never,
     );
     expect(failed.status).toBe(401);
     const cookie = await login(db, "owner@example.com");

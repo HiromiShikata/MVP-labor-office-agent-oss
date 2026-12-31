@@ -90,6 +90,16 @@ const login = async (db: D1, email: string) => {
       body: JSON.stringify({ email, password: "password" }),
     }),
     { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -101,7 +111,16 @@ const request = (db: D1, cookie: string, path: string, method: string, body?: un
       headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: enabled } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: enabled,
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
 const anonymous = (db: D1, path: string, method: string, body: unknown) =>
   app.fetch(
@@ -110,7 +129,16 @@ const anonymous = (db: D1, path: string, method: string, body: unknown) =>
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: "true" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
 const rowsOf = <T>(database: Sqlite, sql: string, ...values: unknown[]) => database.prepare(sql).all(...values) as T[];
 const countOf = (database: Sqlite, sql: string, ...values: unknown[]) => (database.prepare(sql).get(...values) as { count: number }).count;

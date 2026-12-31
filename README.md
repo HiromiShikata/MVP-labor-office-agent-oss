@@ -109,3 +109,20 @@ A failing lint or typecheck stops the push with a non-zero exit status. The hook
 The full test suite runs in the `ci` job of `.github/workflows/ci.yml` for every pull request. A pull request is complete only when its `ci` job passes on the latest head commit. To run tests related to a change before pushing, run `npx vitest related --run {changed files}` by hand.
 
 Do not bypass the hook with `--no-verify`.
+
+### Two-factor authentication and login throttling
+
+When `TENANT_AUTH_ENABLED` is `true`, the Worker also needs these settings. A request that needs one of them returns `500` with `setting_missing` or `setting_invalid` and the setting name. Set them on the Worker before enabling tenant authentication.
+
+- `TWO_FACTOR_SECRET_KEY` (secret): base64 of a random 32-byte key that encrypts TOTP secrets
+- `TWO_FACTOR_ISSUER`: issuer name shown in the authenticator app
+- `LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES`, `LOGIN_THROTTLE_IP_MAX_FAILURES`: failures allowed per account and per source address
+- `LOGIN_THROTTLE_WINDOW_SECONDS`, `LOGIN_THROTTLE_LOCK_SECONDS`: counting window and lock duration
+
+TOTP follows RFC 6238 (SHA-1, 6 digits, 30 seconds); each time step is accepted once. Over the limit, requests return `429` `too_many_attempts` with `Retry-After`.
+
+- `GET /api/two-factor`: `{enabled, enabledAt, recoveryCodesRemaining}`
+- `POST /api/two-factor/enrollment`, then `POST /api/two-factor/enrollment/confirm` `{code}`: returns `otpauthUri`, then 8 one-time recovery codes
+- `POST /api/auth/login/two-factor` `{challengeToken, code}` or `{challengeToken, recoveryCode}`: completes a login whose `POST /api/auth/login` answered `twoFactorRequired`
+- `POST /api/two-factor/recovery-codes` `{code}`: replaces all recovery codes with 8 new ones
+- `POST /api/two-factor/disable` `{password, code}`
