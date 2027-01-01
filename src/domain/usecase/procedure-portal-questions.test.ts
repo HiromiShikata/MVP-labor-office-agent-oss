@@ -46,7 +46,10 @@ describe("client portal join questions", () => {
       { clientId: "client-1", kind: "join", employee: { displayName: "山田太郎", birthDate: "1981-08-15" } },
       {
         repository: repository as never,
-        consent: { findLatest: vi.fn().mockResolvedValue({ clientId: "client-1", noticeVersion: CURRENT_NOTICE_VERSION, consentedBy: "c", consentedAt: "now" }), save: vi.fn() },
+        consent: {
+          findLatest: vi.fn().mockResolvedValue({ clientId: "client-1", noticeVersion: CURRENT_NOTICE_VERSION, consentedBy: "c", consentedAt: "now" }),
+          save: vi.fn(),
+        },
         createId: vi.fn().mockReturnValue("id"),
         timestamp: vi.fn().mockReturnValue("now"),
       },

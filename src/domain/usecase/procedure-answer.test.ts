@@ -20,27 +20,25 @@ function ports(overrides: Record<string, unknown> = {}) {
     eventDate: "2027-01-13",
     createdAt: "now",
   };
-  return {
-    repository: {
-      find: vi.fn().mockResolvedValue(procedure),
-      findDraft: vi.fn().mockResolvedValue({
-        id: "d1",
-        procedureCaseId: "p1",
-        schemaVersion: "shaho-acquisition-v1",
-        payloadJson: JSON.stringify({ displayName: "山田太郎", birthDate: "1981-08-15", hiredOn: "2027-01-13" }),
-        validationJson: "{}",
-        status: "collecting_info",
-      }),
-      findClientPrefecture: vi.fn().mockResolvedValue("千葉県"),
-      createDraft: vi.fn(),
-      answer: vi.fn(),
-      findDeadline: vi.fn().mockResolvedValue({ id: "dl" }),
-      createDeadline: vi.fn(),
-      updateStatus: vi.fn(),
-      ...overrides,
-    } as never,
-    createId: vi.fn().mockReturnValue("id"),
+  const mocks = {
+    find: vi.fn().mockResolvedValue(procedure),
+    findDraft: vi.fn().mockResolvedValue({
+      id: "d1",
+      procedureCaseId: "p1",
+      schemaVersion: "shaho-acquisition-v1",
+      payloadJson: JSON.stringify({ displayName: "山田太郎", birthDate: "1981-08-15", hiredOn: "2027-01-13" }),
+      validationJson: "{}",
+      status: "collecting_info",
+    }),
+    findClientPrefecture: vi.fn().mockResolvedValue("千葉県"),
+    createDraft: vi.fn(),
+    answer: vi.fn(),
+    findDeadline: vi.fn().mockResolvedValue({ id: "dl" }),
+    createDeadline: vi.fn(),
+    updateStatus: vi.fn(),
+    ...overrides,
   };
+  return { repository: mocks as never, mocks, createId: vi.fn().mockReturnValue("id") };
 }
 
 describe("procedureAnswer completeness", () => {
@@ -48,7 +46,7 @@ describe("procedureAnswer completeness", () => {
     const p = ports();
     const result = await procedureAnswer({ procedureId: "p1", answers: { ...answers, applicableInsurance: "健康保険・厚生年金保険" } }, p);
     expect(result.outcome).toBe("answered");
-    expect(vi.mocked(p.repository.answer)).toHaveBeenCalledWith(
+    expect(vi.mocked(p.mocks.answer)).toHaveBeenCalledWith(
       "p1",
       expect.objectContaining({ applicableInsurance: "健康保険・厚生年金保険", monthlyPayYen: "198000" }),
       expect.anything(),
@@ -59,7 +57,7 @@ describe("procedureAnswer completeness", () => {
   it("keeps the case collecting information until the applicable insurance is answered", async () => {
     const p = ports();
     await procedureAnswer({ procedureId: "p1", answers }, p);
-    expect(vi.mocked(p.repository.answer)).toHaveBeenCalledWith("p1", expect.anything(), expect.anything(), "collecting_info");
-    expect(vi.mocked(p.repository.updateStatus)).not.toHaveBeenCalled();
+    expect(vi.mocked(p.mocks.answer)).toHaveBeenCalledWith("p1", expect.anything(), expect.anything(), "collecting_info");
+    expect(vi.mocked(p.mocks.updateStatus)).not.toHaveBeenCalled();
   });
 });

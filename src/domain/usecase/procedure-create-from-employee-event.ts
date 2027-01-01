@@ -154,13 +154,10 @@ export async function procedureCreateFromEmployeeEvent(
   const hiredOnDeadlineOn = hiredOn !== null && isCalendarDate(hiredOn) ? calculateSocialInsuranceAcquisitionDeadline(hiredOn) : null;
   const questionFields = isPortalRegistration
     ? [
-        ...missingFields.filter(
-          (fieldKey) =>
-            fieldKey !== "ageYears" && (fieldKey !== "prefecture" || procedureEmployee.prefecture === undefined),
-        ),
+        ...missingFields.filter((fieldKey) => fieldKey !== "ageYears" && fieldKey !== "prefecture"),
         ...(procedureEmployee.ageYears === undefined ? ["birthDate"] : []),
       ]
-    : missingFields;
+    : missingFields.filter((fieldKey) => fieldKey !== "ageYears" && fieldKey !== "prefecture");
   if (questionFields.length) {
     if (existing) {
       if (!(await ports.repository.resumeEmployeeEvent({ procedureCaseId, employee: employeeRecord }))) return { outcome: "invalid_procedure_case" };
