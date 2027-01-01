@@ -27,7 +27,7 @@ const deps = (subscription: unknown = null, ports = inMemoryStripeEventPorts(nul
   subscriptionEventStore: ports.eventStore,
   unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
   subscriptionChangeNotifier: { notify: async () => {} },
-  tenantContractRepository: { markEnded: async () => {}, clearEnded: async () => {}, findContractEndedAt: async () => null },
+  tenantContractRepository: { findContractEndedAt: async () => null },
   checkoutAttemptRepository: openCheckoutAttempts(),
   newId: () => "attempt-id",
   clock: { nowUnixSeconds: () => 1_800_000_000 },
@@ -74,7 +74,6 @@ describe("Stripe billing routes", () => {
     let ownerExists = false;
     const ports = inMemoryStripeEventPorts(null, { failCommit: () => !ownerExists });
     const changes: Array<{ kind: string; tenantId: string }> = [];
-    const contractCalls: string[] = [];
     const dependencies = {
       ...deps(null, ports),
       stripeClient: {
@@ -96,12 +95,6 @@ describe("Stripe billing routes", () => {
         },
       },
       tenantContractRepository: {
-        markEnded: async (tenantId: string) => {
-          contractCalls.push(`markEnded:${tenantId}`);
-        },
-        clearEnded: async (tenantId: string) => {
-          contractCalls.push(`clearEnded:${tenantId}`);
-        },
         findContractEndedAt: async () => null,
       },
     };
@@ -125,7 +118,7 @@ describe("Stripe billing routes", () => {
     expect(replayed.status).toBe(200);
     expect(ports.subscription).toMatchObject({ status: "active", stripeSubscriptionId: "sub_a" });
     expect(changes).toEqual([{ kind: "started", tenantId: "tenant-a" }]);
-    expect(contractCalls).toContain("clearEnded:tenant-a");
+    expect(ports.contractEndWrites).toEqual([{ tenantId: "tenant-a", endedAt: null }]);
   });
 
   it.each([["active"], ["past_due"]])("rejects checkout for an entitled %s tenant with a reason", async (status) => {

@@ -1,5 +1,5 @@
 import type { StripeClient, StripeSubscriptionSnapshot } from "./stripe-client";
-import type { StripeSubscriptionEventStore } from "./stripe-subscription-event-store";
+import type { StripeContractEnd, StripeSubscriptionEventStore } from "./stripe-subscription-event-store";
 import type { StripeWebhookEventRepository } from "./stripe-webhook-event-repository";
 import { isSubscriptionStatusEntitled, type Subscription } from "./subscription";
 import type { SubscriptionChange, SubscriptionChangeKind, SubscriptionChangeNotifier } from "./subscription-change-notifier";
@@ -16,7 +16,6 @@ export type StripeSubscriptionEventApplyInput = {
   stripeClient: Pick<StripeClient, "retrieveSubscription">;
   processedEvents: StripeWebhookEventRepository;
   eventStore: StripeSubscriptionEventStore;
-  contractEndNotifier: SubscriptionChangeNotifier;
   notifier: SubscriptionChangeNotifier;
   unexpectedSubscriptionNotifier: UnexpectedSubscriptionNotifier;
   now: () => string;
@@ -50,6 +49,12 @@ export const subscriptionChangeKindOf = (previous: Subscription | null, next: St
   if (isSubscriptionStatusEntitled(next.status) && !wasEntitled) return "started";
   if (next.cancelAtPeriodEnd && !(previous?.cancelAtPeriodEnd ?? false)) return "scheduled_cancel";
   return "updated";
+};
+
+const contractEndOf = (change: SubscriptionChange, processedAt: string): StripeContractEnd | null => {
+  if (change.kind === "stopped") return null;
+  if (change.kind === "ended") return { tenantId: change.tenantId, endedAt: processedAt };
+  return { tenantId: change.tenantId, endedAt: null };
 };
 
 export async function stripeSubscriptionEventApply(input: StripeSubscriptionEventApplyInput): Promise<StripeSubscriptionEventApplyResult> {
@@ -92,6 +97,7 @@ async function applyClaimedEvent(input: StripeSubscriptionEventApplyInput): Prom
       subscription: null,
       audit: null,
       pendingNotification: null,
+      contractEnd: null,
     });
     return "ignored";
   }
@@ -110,6 +116,7 @@ async function applyClaimedEvent(input: StripeSubscriptionEventApplyInput): Prom
       subscription: null,
       audit: null,
       pendingNotification: null,
+      contractEnd: null,
     });
     return "ignored";
   }
@@ -128,6 +135,7 @@ async function applyClaimedEvent(input: StripeSubscriptionEventApplyInput): Prom
       subscription: null,
       audit: { tenantId, action: "stripe.subscription.unexpected", targetPath: WEBHOOK_PATH, status: 200, occurredAt: processedAt },
       pendingNotification: null,
+      contractEnd: null,
     });
     return "unexpected-subscription";
   }
@@ -140,18 +148,19 @@ async function applyClaimedEvent(input: StripeSubscriptionEventApplyInput): Prom
       subscription: null,
       audit: null,
       pendingNotification: null,
+      contractEnd: null,
     });
     return "ignored";
   }
   const kind = subscriptionChangeKindOf(previous, snapshot);
   const change: SubscriptionChange = { kind, tenantId };
-  await input.contractEndNotifier.notify(change);
   await input.eventStore.commit({
     eventId: event.id,
     eventType: event.type,
     processedAt,
     tenantId,
     pendingNotification: change,
+    contractEnd: contractEndOf(change, processedAt),
     subscription: {
       tenantId,
       stripeCustomerId: snapshot.customerId,

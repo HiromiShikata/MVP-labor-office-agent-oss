@@ -26,7 +26,7 @@ describe("Stripe webhook configuration with TENANT_AUTH_ENABLED on", () => {
       subscriptionEventStore: { commit: async () => {} },
       subscriptionChangeNotifier: { notify: async () => {} },
       unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
-      tenantContractRepository: { markEnded: async () => {}, clearEnded: async () => {}, findContractEndedAt: async () => null },
+      tenantContractRepository: { findContractEndedAt: async () => null },
       checkoutAttemptRepository: {} as never,
       newId: () => "id",
       clock: { nowUnixSeconds: () => 1_800_000_000 },

@@ -22,7 +22,7 @@ const statusRequest = (contractEndedAt: string | null) =>
     subscriptionEventStore: { commit: async () => {} },
     subscriptionChangeNotifier: { notify: async () => {} },
     unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
-    tenantContractRepository: { markEnded: async () => {}, clearEnded: async () => {}, findContractEndedAt: async () => contractEndedAt },
+    tenantContractRepository: { findContractEndedAt: async () => contractEndedAt },
     checkoutAttemptRepository: {} as never,
     newId: () => "id",
     clock: { nowUnixSeconds: () => 1_800_000_000 },

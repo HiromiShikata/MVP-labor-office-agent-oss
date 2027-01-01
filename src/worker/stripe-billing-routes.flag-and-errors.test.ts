@@ -39,7 +39,7 @@ const deps = (overrides: Record<string, unknown> = {}, record: { verified: numbe
   subscriptionEventStore: ports.eventStore,
   unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
   subscriptionChangeNotifier: { notify: async () => {} },
-  tenantContractRepository: { markEnded: async () => {}, clearEnded: async () => {}, findContractEndedAt: async () => null },
+  tenantContractRepository: { findContractEndedAt: async () => null },
   checkoutAttemptRepository: { reserve: async () => true, findOpen: async () => null, recordUrl: async () => {}, release: async () => {} },
   newId: () => "attempt-id",
   clock: { nowUnixSeconds: () => 1_800_000_000 },

@@ -27,6 +27,7 @@ const commit = (overrides: Partial<StripeSubscriptionEventCommit> = {}): StripeS
     occurredAt: "2026-12-29T00:00:00.000Z",
   },
   pendingNotification: { kind: "started", tenantId: "tenant-a" },
+  contractEnd: null,
   ...overrides,
 });
 const count = (database: ReturnType<typeof createMigratedSqliteDatabase>, sql: string) => (database.prepare(sql).get() as { n: number }).n;

@@ -7,19 +7,5 @@ export type SubscriptionChangeNotifier = {
 };
 
 export type TenantContractRepository = {
-  markEnded(tenantId: string, endedAt: string): Promise<void>;
-  clearEnded(tenantId: string): Promise<void>;
   findContractEndedAt(tenantId: string): Promise<string | null>;
 };
-
-export const subscriptionChangeNotifierWithContractEnd = (deps: {
-  tenantContractRepository: Pick<TenantContractRepository, "markEnded" | "clearEnded">;
-  notifier: SubscriptionChangeNotifier;
-  nowIso: () => string;
-}): SubscriptionChangeNotifier => ({
-  notify: async (change) => {
-    if (change.kind === "ended") await deps.tenantContractRepository.markEnded(change.tenantId, deps.nowIso());
-    else if (change.kind !== "stopped") await deps.tenantContractRepository.clearEnded(change.tenantId);
-    await deps.notifier.notify(change);
-  },
-});

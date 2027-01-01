@@ -58,6 +58,17 @@ describe("D1StripeSubscriptionEventStore contract end", () => {
     expect(contractEndedAt(database)).toBeNull();
   });
 
+  it("keeps the first end time when the end is written again", async () => {
+    const database = createMigratedSqliteDatabase();
+    let auditNumber = 0;
+    const store = new D1StripeSubscriptionEventStore(sqliteAsD1(database), () => `audit-${++auditNumber}`);
+
+    await store.commit(commit({ tenantId: "tenant-a", endedAt: "2026-12-01T00:00:00.000Z" }));
+    await store.commit(commit({ tenantId: "tenant-a", endedAt: "2026-12-20T00:00:00.000Z" }));
+
+    expect(contractEndedAt(database)).toBe("2026-12-01T00:00:00.000Z");
+  });
+
   it("rolls back the contract end when a batch statement fails", async () => {
     const database = createMigratedSqliteDatabase();
     database.prepare("UPDATE tenants SET contract_ended_at=? WHERE id=?").run("2026-12-28T00:00:00.000Z", "tenant-a");

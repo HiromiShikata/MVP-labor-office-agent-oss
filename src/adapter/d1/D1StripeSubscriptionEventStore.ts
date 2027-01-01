@@ -24,6 +24,15 @@ export class D1StripeSubscriptionEventStore implements StripeSubscriptionEventSt
       statements.push(this.subscriptions.statementFor(unit.subscription));
       statements.push(this.db.prepare("DELETE FROM stripe_checkout_attempts WHERE tenant_id=?").bind(unit.subscription.tenantId));
     }
+    if (unit.contractEnd !== null) {
+      statements.push(
+        unit.contractEnd.endedAt === null
+          ? this.db.prepare("UPDATE tenants SET contract_ended_at=NULL WHERE id=?").bind(unit.contractEnd.tenantId)
+          : this.db
+              .prepare("UPDATE tenants SET contract_ended_at=COALESCE(contract_ended_at,?) WHERE id=?")
+              .bind(unit.contractEnd.endedAt, unit.contractEnd.tenantId),
+      );
+    }
     statements.push(
       this.db
         .prepare(

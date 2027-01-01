@@ -11,11 +11,7 @@ import type { StripeSubscriptionEventStore } from "../domain/billing/stripe-subs
 import type { StripeWebhookEventRepository } from "../domain/billing/stripe-webhook-event-repository";
 import type { StripeWebhookSignatureVerifier } from "../domain/billing/stripe-webhook-signature-verifier";
 import { isTenantEntitled } from "../domain/billing/subscription";
-import {
-  type SubscriptionChangeNotifier,
-  subscriptionChangeNotifierWithContractEnd,
-  type TenantContractRepository,
-} from "../domain/billing/subscription-change-notifier";
+import type { SubscriptionChangeNotifier, TenantContractRepository } from "../domain/billing/subscription-change-notifier";
 import type { SubscriptionRepository } from "../domain/billing/subscription-repository";
 import type { UnexpectedSubscriptionNotifier } from "../domain/billing/unexpected-subscription-notifier";
 import { checkPermissionScope } from "../domain/role/check-permission-scope";
@@ -88,12 +84,6 @@ const parseEvent = (payload: string): StripeEventInput | null => {
 export function stripeBillingRoutes(deps: StripeBillingDeps) {
   const app = new Hono<{ Bindings: StripeBillingBindings }>();
   const nowIso = () => new Date(deps.clock.nowUnixSeconds() * 1000).toISOString();
-  const contractEndNotifier = () =>
-    subscriptionChangeNotifierWithContractEnd({
-      tenantContractRepository: deps.tenantContractRepository,
-      notifier: { notify: async () => {} },
-      nowIso,
-    });
   const sessionFor = (request: Request) => deps.sessionUserResolver.resolve(readUserSessionCookie(request));
   const waitMs = deps.waitMs ?? sleepMs;
   const openCheckoutUrlAfterWait = async (tenantId: string) => {
@@ -131,7 +121,6 @@ export function stripeBillingRoutes(deps: StripeBillingDeps) {
         stripeClient: deps.stripeClient,
         processedEvents: deps.webhookEventRepository,
         eventStore: deps.subscriptionEventStore,
-        contractEndNotifier: contractEndNotifier(),
         notifier: deps.subscriptionChangeNotifier,
         unexpectedSubscriptionNotifier: deps.unexpectedSubscriptionNotifier,
         now: nowIso,

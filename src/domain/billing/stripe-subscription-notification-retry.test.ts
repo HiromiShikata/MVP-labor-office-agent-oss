@@ -42,7 +42,6 @@ describe("stripeSubscriptionEventApply notification delivery", () => {
       stripeClient: { retrieveSubscription: async () => snapshot() },
       processedEvents: ports.processedEvents,
       eventStore: ports.eventStore,
-      contractEndNotifier: { notify: async () => {} },
       notifier: {
         notify: async (change: SubscriptionChange) => {
           sendCount += 1;
@@ -81,7 +80,6 @@ describe("stripeSubscriptionEventApply notification delivery", () => {
         stripeClient: { retrieveSubscription: async () => snapshot({ status: "past_due" }) },
         processedEvents: ports.processedEvents,
         eventStore: ports.eventStore,
-        contractEndNotifier: { notify: async () => {} },
         notifier: {
           notify: async (change: SubscriptionChange) => {
             sent.push(change);
@@ -103,7 +101,6 @@ describe("stripeSubscriptionEventApply notification delivery", () => {
       stripeClient: { retrieveSubscription: async () => snapshot({ status: "unpaid" }) },
       processedEvents: ports.processedEvents,
       eventStore: ports.eventStore,
-      contractEndNotifier: { notify: async () => {} },
       notifier: {
         notify: async (change: SubscriptionChange) => {
           sent.push(change);

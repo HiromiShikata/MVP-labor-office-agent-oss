@@ -36,7 +36,6 @@ describe("stripeSubscriptionEventApply with out-of-order snapshots", () => {
       stripeClient: { retrieveSubscription: async () => snapshot({ status: "active" }) },
       processedEvents: ports.processedEvents,
       eventStore: ports.eventStore,
-      contractEndNotifier: { notify: async () => {} },
       notifier: { notify: async (change) => void notified.push(change.kind) },
       unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
       now: () => "2026-12-28T00:00:00.000Z",

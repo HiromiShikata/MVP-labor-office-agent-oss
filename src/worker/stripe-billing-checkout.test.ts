@@ -79,7 +79,7 @@ const routesFor = (options: {
     subscriptionEventStore: { commit: async () => {} },
     subscriptionChangeNotifier: { notify: async () => {} },
     unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
-    tenantContractRepository: { markEnded: async () => {}, clearEnded: async () => {}, findContractEndedAt: async () => null },
+    tenantContractRepository: { findContractEndedAt: async () => null },
     clock: { nowUnixSeconds: () => options.nowMs.value / 1000 },
   } as never);
 

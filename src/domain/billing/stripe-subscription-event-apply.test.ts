@@ -4,7 +4,6 @@ import { tenantSubscriptionDenial } from "../../worker/tenant-subscription-gate"
 import type { StripeSubscriptionSnapshot } from "./stripe-client";
 import { stripeSubscriptionEventApply } from "./stripe-subscription-event-apply";
 import type { Subscription } from "./subscription";
-import { subscriptionChangeNotifierWithContractEnd } from "./subscription-change-notifier";
 
 const snapshot = (overrides: Partial<StripeSubscriptionSnapshot> = {}): StripeSubscriptionSnapshot => ({
   id: "sub_a",
@@ -115,48 +114,22 @@ describe("stripeSubscriptionEventApply", () => {
 
   it.each(["active", "past_due"] as const)("clears an existing contract end when a %s subscription is redelivered", async (status) => {
     const ports = inMemoryStripeEventPorts(storedSubscription({ status }));
-    let contractEndedAt: string | null = "2026-12-27T00:00:00.000Z";
-    const clearEndedCalls: string[] = [];
-    const notifier = subscriptionChangeNotifierWithContractEnd({
-      tenantContractRepository: {
-        markEnded: async () => {},
-        clearEnded: async (tenantId) => {
-          clearEndedCalls.push(tenantId);
-          contractEndedAt = null;
-        },
-      },
-      notifier: { notify: async () => {} },
-      nowIso: () => "2026-12-28T00:00:00.000Z",
-    });
-
     await stripeSubscriptionEventApply({
       event: event("updated"),
-      ...deps(ports, { stripeClient: { retrieveSubscription: async () => snapshot({ status }) }, contractEndNotifier: notifier }),
+      ...deps(ports, { stripeClient: { retrieveSubscription: async () => snapshot({ status }) } }),
     });
 
-    expect(clearEndedCalls).toEqual(["tenant-a"]);
-    expect(contractEndedAt).toBeNull();
+    expect(ports.contractEndWrites).toEqual([{ tenantId: "tenant-a", endedAt: null }]);
   });
 
-  it("does not record a contract end for an entitled subscription with no contract end", async () => {
+  it("does not end the contract for an entitled subscription", async () => {
     const ports = inMemoryStripeEventPorts(storedSubscription());
-    let markEndedCalls = 0;
-    const notifier = subscriptionChangeNotifierWithContractEnd({
-      tenantContractRepository: {
-        markEnded: async () => {
-          markEndedCalls += 1;
-        },
-        clearEnded: async () => {},
-      },
-      notifier: { notify: async () => {} },
-      nowIso: () => "2026-12-28T00:00:00.000Z",
-    });
     await stripeSubscriptionEventApply({
       event: event("updated"),
-      ...deps(ports, { stripeClient: { retrieveSubscription: async () => snapshot({ status: "active" }) }, contractEndNotifier: notifier }),
+      ...deps(ports, { stripeClient: { retrieveSubscription: async () => snapshot({ status: "active" }) } }),
     });
 
-    expect(markEndedCalls).toBe(0);
+    expect(ports.contractEndWrites.filter((write) => write.endedAt !== null)).toEqual([]);
   });
 
   it("does not mark an event processed when retrieval fails", async () => {

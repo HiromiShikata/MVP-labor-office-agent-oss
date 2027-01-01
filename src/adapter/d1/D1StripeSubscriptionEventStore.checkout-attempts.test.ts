@@ -22,6 +22,7 @@ const commit = (overrides: Partial<StripeSubscriptionEventCommit> = {}): StripeS
   subscription,
   audit: null,
   pendingNotification: { kind: "started", tenantId: "tenant-a" },
+  contractEnd: null,
   ...overrides,
 });
 const count = (database: ReturnType<typeof createMigratedSqliteDatabase>, sql: string) => (database.prepare(sql).get() as { n: number }).n;

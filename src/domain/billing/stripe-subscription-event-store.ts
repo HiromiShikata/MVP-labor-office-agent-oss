@@ -10,7 +10,10 @@ export type StripeSubscriptionEventCommit = {
   subscription: Subscription | null;
   audit: SubscriptionAuditRecord | null;
   pendingNotification: SubscriptionChange | null;
+  contractEnd: StripeContractEnd | null;
 };
+
+export type StripeContractEnd = { tenantId: string; endedAt: string | null };
 
 export type StripeSubscriptionEventStore = {
   commit(unit: StripeSubscriptionEventCommit): Promise<void>;

@@ -57,8 +57,8 @@ export const inMemoryStripeEventPorts = (
         if (options.failCommit?.(unit) === true) throw new Error("batch failed");
         commits.push(unit);
         if (unit.subscription !== null) subscription = unit.subscription;
-        const contractEnd = (unit as StripeSubscriptionEventCommit & { contractEnd?: { tenantId: string; endedAt: string | null } | null }).contractEnd;
-        if (contractEnd !== undefined && contractEnd !== null) {
+        const contractEnd = unit.contractEnd;
+        if (contractEnd !== null) {
           contractEndedAt = contractEnd.endedAt;
           contractEndWrites.push(contractEnd);
         }

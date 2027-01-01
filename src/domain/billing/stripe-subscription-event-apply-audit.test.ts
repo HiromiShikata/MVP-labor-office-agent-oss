@@ -3,7 +3,7 @@ import { inMemoryStripeEventPorts } from "../../test-support/in-memory-stripe-ev
 import type { StripeSubscriptionSnapshot } from "./stripe-client";
 import { type SubscriptionAuditRecord, stripeSubscriptionEventApply } from "./stripe-subscription-event-apply";
 import type { Subscription } from "./subscription";
-import { type SubscriptionChangeKind, subscriptionChangeNotifierWithContractEnd } from "./subscription-change-notifier";
+import type { SubscriptionChangeKind } from "./subscription-change-notifier";
 
 const nowIso = "2026-12-28T00:00:00.000Z";
 const snapshot = (overrides: Partial<StripeSubscriptionSnapshot> = {}): StripeSubscriptionSnapshot => ({
@@ -31,7 +31,6 @@ const applyDeps = (ports: ReturnType<typeof inMemoryStripeEventPorts>, next: Str
   stripeClient: { retrieveSubscription: async () => next },
   processedEvents: ports.processedEvents,
   eventStore: ports.eventStore,
-  contractEndNotifier: { notify: async () => {} },
   notifier: { notify: async () => {} },
   unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
   now: () => nowIso,
@@ -64,28 +63,17 @@ describe("stripeSubscriptionEventApply audit records", () => {
 
   it("uses ended for both the unpaid audit action and notification kind", async () => {
     const notifications: Array<{ kind: SubscriptionChangeKind; tenantId: string }> = [];
-    let markEndedCalls = 0;
     const ports = inMemoryStripeEventPorts(previousSubscription("past_due"));
     await stripeSubscriptionEventApply({
       event: subscriptionEvent("evt_unpaid"),
       ...applyDeps(ports, snapshot({ status: "unpaid" })),
       notifier: { notify: async (change: { kind: SubscriptionChangeKind; tenantId: string }) => void notifications.push(change) },
-      contractEndNotifier: subscriptionChangeNotifierWithContractEnd({
-        tenantContractRepository: {
-          markEnded: async () => {
-            markEndedCalls += 1;
-          },
-          clearEnded: async () => {},
-        },
-        notifier: { notify: async () => {} },
-        nowIso: () => nowIso,
-      }),
     });
 
     const audits = auditsOf(ports);
     expect(audits[0]?.action).toBe("stripe.subscription.ended");
     expect(notifications).toEqual([{ kind: "ended", tenantId: "tenant-a" }]);
-    expect(markEndedCalls).toBe(1);
+    expect(ports.contractEndWrites).toEqual([{ tenantId: "tenant-a", endedAt: ports.commits[0]?.processedAt }]);
     expect(audits[0]?.action.replace("stripe.subscription.", "")).toBe(notifications[0]?.kind);
   });
 
