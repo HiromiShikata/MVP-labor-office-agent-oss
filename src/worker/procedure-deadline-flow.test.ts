@@ -130,7 +130,15 @@ describe("resignation registration saves a loss draft and its deadline", () => {
     expect(JSON.parse(detailBody.draft?.payloadJson ?? "{}")).toMatchObject({ displayName: "山田太郎", lossDate });
   });
 
-  it("bulk approval of the loss case records the approver and time on its draft", async () => {
+  it.each([
+    { name: "an empty validation record", validationErrors: [], expected: { procedureStatus: "submission_waiting", draftStatus: "approved" } },
+    { name: "one missing field", validationErrors: ["leaveDate"], expected: { procedureStatus: "drafted", draftStatus: "drafted" } },
+    {
+      name: "several missing fields",
+      validationErrors: ["leaveDate", "applicableInsurance"],
+      expected: { procedureStatus: "drafted", draftStatus: "drafted" },
+    },
+  ])("bulk approval of the loss case handles $name", async ({ validationErrors, expected }) => {
     const db = await seedDatabase();
     const created = await sendJson(
       db,
@@ -139,6 +147,10 @@ describe("resignation registration saves a loss draft and its deadline", () => {
       officeHeader,
     );
     const { procedureCaseId } = (await created.json()) as { procedureCaseId: string };
+    await db
+      .prepare("UPDATE application_drafts SET validation_json=? WHERE procedure_case_id=?")
+      .bind(JSON.stringify({ errors: validationErrors }), procedureCaseId)
+      .run();
     const approved = await app.request(
       "/api/procedures/bulk-approve",
       {
@@ -149,15 +161,28 @@ describe("resignation registration saves a loss draft and its deadline", () => {
       environmentFor(db),
     );
     expect(approved.status).toBe(200);
-    expect(await approved.json()).toEqual({ results: [{ procedureCaseId, status: "submission_waiting" }] });
+    const result = (await approved.json()) as { results: Array<Record<string, unknown>> };
+    if (validationErrors.length === 0) {
+      expect(result).toEqual({ results: [{ procedureCaseId, status: "submission_waiting" }] });
+    } else {
+      expect(result.results[0]).toMatchObject({ procedureCaseId, error: "missing_required_fields", missingFields: validationErrors });
+    }
+    expect(await db.prepare("SELECT status FROM procedure_cases WHERE id=?").bind(procedureCaseId).first<{ status: string }>()).toEqual({
+      status: expected.procedureStatus,
+    });
     const draft = await db.prepare("SELECT status,approved_by,approved_at FROM application_drafts WHERE procedure_case_id=?").bind(procedureCaseId).first<{
       status: string;
       approved_by: string | null;
       approved_at: string | null;
     }>();
-    expect(draft?.status).toBe("approved");
-    expect(draft?.approved_by).toBe("office");
-    expect(draft?.approved_at).not.toBeNull();
+    expect(draft?.status).toBe(expected.draftStatus);
+    if (validationErrors.length === 0) {
+      expect(draft?.approved_by).toBe("office");
+      expect(draft?.approved_at).not.toBeNull();
+    } else {
+      expect(draft?.approved_by).toBeNull();
+      expect(draft?.approved_at).toBeNull();
+    }
   });
 });
 
