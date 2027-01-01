@@ -1,3 +1,4 @@
+import { readWorkersAiChatOutput, workersAiChatRequest } from "../adapter/ai/workers-ai-chat";
 import { CONSULTATION_MAX_OUTPUT_TOKENS } from "../domain/ai/workers-ai-consultation-model";
 import { neuronsForUsage, WORKERS_AI_RATES } from "../domain/ai/workers-ai-rates";
 
@@ -8,10 +9,6 @@ function isWorkersAiRequestBody(value: unknown): value is WorkersAiRequestBody {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const body = value as Record<string, unknown>;
   return typeof body.model === "string" && typeof body.system === "string" && typeof body.user === "string";
-}
-
-function chatTemplateArgumentsForModel(model: string): { chat_template_kwargs?: { enable_thinking: false } } {
-  return model.startsWith("@cf/google/gemma-4-") ? { chat_template_kwargs: { enable_thinking: false } } : {};
 }
 
 export async function handleWorkersAiEvalRequest(request: Request, ai: AiBinding, expectedToken: string): Promise<Response> {
@@ -27,26 +24,17 @@ export async function handleWorkersAiEvalRequest(request: Request, ai: AiBinding
     return new Response("Invalid JSON", { status: 400 });
   }
   if (!isWorkersAiRequestBody(body) || !Object.hasOwn(WORKERS_AI_RATES, body.model)) return new Response("Invalid request", { status: 400 });
-  const result = (await ai.run(body.model, {
-    messages: [
-      { role: "system", content: body.system },
-      { role: "user", content: body.user },
-    ],
-    max_tokens: CONSULTATION_MAX_OUTPUT_TOKENS,
-    response_format: { type: "json_object" },
-    ...chatTemplateArgumentsForModel(body.model),
-  })) as {
-    response?: unknown;
-    choices?: Array<{ message?: { content?: unknown } }>;
-    usage?: { prompt_tokens?: unknown; completion_tokens?: unknown; neurons?: unknown };
-    model?: unknown;
-  };
-  const text = typeof result.response === "string" ? result.response : result.choices?.[0]?.message?.content;
-  if (typeof text !== "string") return Response.json({ error: "Workers AI response has no generated text" }, { status: 502 });
-  const inputTokens = typeof result.usage?.prompt_tokens === "number" ? result.usage.prompt_tokens : 0;
-  const outputTokens = typeof result.usage?.completion_tokens === "number" ? result.usage.completion_tokens : 0;
-  const neurons = typeof result.usage?.neurons === "number" ? result.usage.neurons : neuronsForUsage({ model: body.model, inputTokens, outputTokens });
-  return Response.json({ text, inputTokens, outputTokens, neurons, servedModel: typeof result.model === "string" ? result.model : body.model });
+  const output = readWorkersAiChatOutput(
+    await ai.run(
+      body.model,
+      workersAiChatRequest({ model: body.model, prompt: { system: body.system, user: body.user }, maxOutputTokens: CONSULTATION_MAX_OUTPUT_TOKENS }),
+    ),
+  );
+  if (output.text === undefined) return Response.json({ error: "Workers AI response has no generated text" }, { status: 502 });
+  const inputTokens = output.inputTokens ?? 0;
+  const outputTokens = output.outputTokens ?? 0;
+  const neurons = output.neurons ?? neuronsForUsage({ model: body.model, inputTokens, outputTokens });
+  return Response.json({ text: output.text, inputTokens, outputTokens, neurons, servedModel: output.servedModel ?? body.model });
 }
 
 const worker = {

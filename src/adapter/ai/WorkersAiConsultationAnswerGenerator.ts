@@ -1,17 +1,9 @@
 import { CONSULTATION_MAX_OUTPUT_TOKENS, WORKERS_AI_CONSULTATION_MODEL } from "../../domain/ai/workers-ai-consultation-model";
 import type { ConsultationAnswer, ConsultationAnswerGenerator, EvidenceForAnswer } from "../../domain/consultation/consultation-answer-generator";
 import { buildConsultationAnswerPrompt, parseConsultationAnswerText } from "../../domain/consultation/consultation-answer-prompt";
+import { readWorkersAiChatOutput, workersAiChatRequest } from "./workers-ai-chat";
 
 export type WorkersAiBinding = { run(model: string, input: unknown): Promise<unknown> };
-
-type WorkersAiUsage = { prompt_tokens?: number; completion_tokens?: number };
-type ConsultationTokenCounts = { inputTokens?: number; outputTokens?: number };
-
-function extractConsultationTokenCounts(usage: WorkersAiUsage | undefined): ConsultationTokenCounts {
-  return usage === undefined
-    ? { inputTokens: undefined, outputTokens: undefined }
-    : { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens };
-}
 
 export class ModelCallFailure extends Error {
   readonly modelResponded = true;
@@ -31,18 +23,16 @@ export class WorkersAiConsultationAnswerGenerator implements ConsultationAnswerG
   ) {}
   async generate(input: { subject: string; body: string; evidence: EvidenceForAnswer[] }): Promise<ConsultationAnswer> {
     const prompt = buildConsultationAnswerPrompt(input);
-    const result = (await this.ai.run(this.model, {
-      messages: [
-        { role: "system", content: prompt.system },
-        { role: "user", content: prompt.user },
-      ],
-      max_tokens: CONSULTATION_MAX_OUTPUT_TOKENS,
-      response_format: { type: "json_object" },
-    })) as { response?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-    const responseText = result.response ?? "{}";
-    const tokenCounts = extractConsultationTokenCounts(result.usage);
+    const result = await this.ai.run(this.model, workersAiChatRequest({ model: this.model, prompt, maxOutputTokens: CONSULTATION_MAX_OUTPUT_TOKENS }));
+    const output = readWorkersAiChatOutput(result);
+    const tokenCounts = { inputTokens: output.inputTokens, outputTokens: output.outputTokens };
+    if (output.text === undefined) {
+      throw new ModelCallFailure("Workers AI response has no generated text", tokenCounts.inputTokens, tokenCounts.outputTokens);
+    }
     try {
-      return { ...parseConsultationAnswerText(responseText), model: this.model, ...tokenCounts };
+      const parsed = parseConsultationAnswerText(output.text);
+      if (parsed.body.trim() === "") throw new SyntaxError("Consultation answer body is empty");
+      return { ...parsed, model: this.model, ...tokenCounts };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new ModelCallFailure(message, tokenCounts.inputTokens, tokenCounts.outputTokens);
