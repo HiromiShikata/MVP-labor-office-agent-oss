@@ -77,7 +77,7 @@ export function PortalConsultationForm({
 }: {
   onSubmit: (subject: string, body: string, consented: boolean) => void;
   onConsentError: () => void;
-  notice: { purpose: string; answerReview: string; processing: string; retention: string; noticeVersion: string } | null;
+  notice: { purpose: string; answerReview: string; processing: string; retention: string; consent: string; noticeVersion: string } | null;
   disabled?: boolean;
 }) {
   return (
@@ -105,6 +105,7 @@ export function PortalConsultationForm({
             <p className="mt-1">{notice.answerReview}</p>
             <p className="mt-1">{notice.processing}</p>
             <p className="mt-1">{notice.retention}</p>
+            <p className="mt-1">{notice.consent}</p>
           </div>
         ) : null}
         <label className="mt-4 block">
