@@ -1,7 +1,7 @@
 import type { ProcedureRepository } from "./adapter-interface/repository/procedure-repository";
 export type ProcedureBulkApproveResult = {
   outcome: "success" | "partial_failure";
-  results: Array<{ procedureCaseId: string; status?: string; error?: string }>;
+  results: Array<{ procedureCaseId: string; status?: string; error?: string; missingFields?: string[] }>;
 };
 export async function procedureBulkApprove(
   input: { procedureCaseIds: string[]; clientId: string; timestamp: string; approvedBy: string },
@@ -25,6 +25,12 @@ export async function procedureBulkApprove(
     }
     if (row.status !== "drafted") {
       results.push({ procedureCaseId, error: "not_drafted" });
+      continue;
+    }
+    const caseKind = "kind" in row ? row.kind : undefined;
+    const validationErrors = "validationErrors" in row && Array.isArray(row.validationErrors) ? row.validationErrors : [];
+    if ((caseKind === "social_insurance_loss" || caseKind === undefined) && validationErrors.length > 0) {
+      results.push({ procedureCaseId, error: "missing_required_fields", missingFields: validationErrors });
       continue;
     }
     try {

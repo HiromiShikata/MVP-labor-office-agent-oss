@@ -182,7 +182,12 @@ export class D1ProcedureRepository implements ProcedureRepository {
     await this.db.prepare("UPDATE procedure_cases SET status=? WHERE id=?").bind(status, id).run();
   }
   async findStatus(id: string) {
-    const row = await this.db.prepare("SELECT status,client_id FROM procedure_cases WHERE id=?").bind(id).first<{ status: string; client_id: string }>();
+    const row = await this.db
+      .prepare(
+        "SELECT procedures.status,procedures.client_id,procedures.kind,drafts.validation_json FROM procedure_cases AS procedures LEFT JOIN application_drafts AS drafts ON drafts.procedure_case_id=procedures.id WHERE procedures.id=?",
+      )
+      .bind(id)
+      .first<{ status: string; client_id: string; kind: string; validation_json: string | null }>();
     return row ? mapStatus(row) : null;
   }
   async approve(id: string, timestamp: string, approvedBy: string) {
@@ -247,6 +252,9 @@ export class D1ProcedureRepository implements ProcedureRepository {
           edit.editedBy,
           edit.editedAt,
         ),
+      this.db
+        .prepare(`UPDATE procedure_cases SET event_date=json_extract(?,'$.leaveDate') WHERE id=? AND EXISTS(${gateMarker})`)
+        .bind(edit.payload, edit.procedureCaseId, edit.procedureCaseId, edit.editedBy, edit.editedAt),
     ]);
     const draft = await this.findDraft(edit.procedureCaseId);
     return draft !== null && draft.editedBy === edit.editedBy && draft.editedAt === edit.editedAt ? draft : null;
@@ -301,4 +309,18 @@ const mapProcedure = (row: ProcedureRepositoryRecord) => ({
   ...(row.client_name ? { clientName: row.client_name } : {}),
   dueOn: row.due_on ?? null,
 });
-const mapStatus = (row: { status: string; client_id: string }) => ({ status: row.status, clientId: row.client_id });
+const mapStatus = (row: { status: string; client_id: string; kind: string; validation_json: string | null }) => ({
+  status: row.status,
+  clientId: row.client_id,
+  kind: row.kind,
+  validationErrors: parseValidationErrors(row.validation_json),
+});
+const parseValidationErrors = (validationJson: string | null) => {
+  if (validationJson === null) return [];
+  try {
+    const parsed = JSON.parse(validationJson) as { errors?: unknown };
+    return Array.isArray(parsed.errors) && parsed.errors.every((error): error is string => typeof error === "string") ? parsed.errors : [];
+  } catch {
+    return [];
+  }
+};
