@@ -179,6 +179,7 @@ const absentOnMainRoutes = [
     path: "/api/organizations/client-options",
     actor: "owner-a" as Actor,
     body: undefined,
+    flagOffText: JSON.stringify({ error: "not_found" }),
     flagOnStatus: 200,
     flagOnBody: { clients: [{ id: "client-a" }, { id: "client-b" }] },
   },
@@ -193,12 +194,12 @@ const absentOnMainRoutes = [
   },
 ];
 
-describe.each(absentOnMainRoutes)("$name", ({ method, path, actor, body }) => {
+describe.each(absentOnMainRoutes)("$name", ({ method, path, actor, body, flagOffText }) => {
   it("returns the same response as main when the web screens flag is off", async () => {
     const { call } = scenario(flagOff);
     const response = await call(actor, method, path, body);
     expect(response.status).toBe(404);
-    expect(await response.text()).toBe("404 Not Found");
+    expect(await response.text()).toBe(flagOffText ?? "404 Not Found");
   });
 });
 

@@ -211,7 +211,7 @@ const scenario = (webScreensEnabled: string | undefined) => {
       },
       env,
     );
-  return { call };
+  return { call, database };
 };
 
 // Each row is a response that the flag-off app must give as main gives it. Main reads were
@@ -287,6 +287,22 @@ it.each(consultationRows)(
     const body = (await response.json()) as { consultation: Record<string, unknown> };
     expect(body.consultation.id).toBe(consultationId);
     expect(body.consultation).not.toHaveProperty("answerHumanWritten");
+  },
+);
+
+const answerEditRows = [
+  { consultationId: "consultation-unwritten", disposition: "answer" },
+  { consultationId: "consultation-edited", disposition: "human_edit" },
+];
+
+it.each(answerEditRows)(
+  "returns the same response as main when the web screens flag is off, edit marks the answer as main does",
+  async ({ consultationId, disposition }) => {
+    const { call, database } = scenario(flagOff);
+    const response = await call("owner-a", "PUT", `/api/consultations/${consultationId}/answer`, { body: "修正した回答" });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ answer: { body: "修正した回答" } });
+    expect(database.prepare("SELECT disposition FROM answers WHERE consultation_id=?").get(consultationId)).toEqual({ disposition });
   },
 );
 
