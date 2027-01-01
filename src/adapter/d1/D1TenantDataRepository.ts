@@ -19,6 +19,10 @@ const tenantTableQueries: TenantTableQuery[] = [
     name: "tenant_sso_connections",
     sql: "SELECT tenant_id,provider,client_id,microsoft_tenant_id,allowed_email_domain,updated_at FROM tenant_sso_connections WHERE tenant_id=?",
   },
+  {
+    name: "terms_consents",
+    sql: "SELECT c.tenant_id,c.user_id,v.kind,v.name,c.consented_at AS consentedAt FROM terms_consents c JOIN terms_versions v ON v.id=c.terms_version_id WHERE c.tenant_id=?",
+  },
   { name: "clients", sql: "SELECT clients.* FROM clients WHERE tenant_id=?" },
   { name: "employees", sql: "SELECT employees.* FROM employees JOIN clients ON clients.id=employees.client_id WHERE clients.tenant_id=?" },
   {
@@ -102,7 +106,7 @@ export class D1TenantDataRepository implements TenantDataRepository {
         .all<Record<string, unknown>>();
       tables[query.name] = queryResults(rows);
     }
-    return { exportedAt, tenant: tenantContract(row), tables };
+    return { exportedAt, tenant: tenantContract(row), tables, consents: tables.terms_consents } as TenantDataExport & { consents: Record<string, unknown>[] };
   }
 
   async deleteTenantData(tenantId: string): Promise<void> {
@@ -114,6 +118,7 @@ export class D1TenantDataRepository implements TenantDataRepository {
       "DELETE FROM user_clients WHERE user_id IN (SELECT id FROM users WHERE tenant_id=?) OR client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
       "DELETE FROM audit_events WHERE tenant_id=?",
       "DELETE FROM tenant_sso_connections WHERE tenant_id=?",
+      "DELETE FROM terms_consents WHERE tenant_id=?",
       "DELETE FROM consents WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
       "INSERT INTO consultation_messages_fts(consultation_messages_fts, rowid, body) SELECT 'delete', consultation_messages.rowid, consultation_messages.body FROM consultation_messages WHERE consultation_messages.consultation_id IN (SELECT id FROM consultations WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?))",
       "DELETE FROM consultation_messages WHERE consultation_id IN (SELECT id FROM consultations WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?))",
@@ -138,13 +143,12 @@ export class D1TenantDataRepository implements TenantDataRepository {
       "DELETE FROM stripe_checkout_attempts WHERE tenant_id=?",
       "DELETE FROM tenants WHERE id=?",
     ];
-    for (const sql of statements) {
-      const values =
-        sql.includes("OR client_id IN") || (sql.includes("consultation_id IN") && sql.includes("OR procedure_case_id")) ? [tenantId, tenantId] : [tenantId];
-      await this.db
-        .prepare(sql)
-        .bind(...values)
-        .run();
-    }
+    await this.db.batch(
+      statements.map((sql) => {
+        const values =
+          sql.includes("OR client_id IN") || (sql.includes("consultation_id IN") && sql.includes("OR procedure_case_id")) ? [tenantId, tenantId] : [tenantId];
+        return this.db.prepare(sql).bind(...values);
+      }),
+    );
   }
 }

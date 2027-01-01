@@ -357,6 +357,34 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
       expect(await response.text()).not.toContain("Private answer");
     });
 
+    it("returns the approved answer body with its citation list to a client-company user and to the office", async () => {
+      const { db, database } = await seed();
+      database
+        .prepare(
+          "INSERT INTO evidence(id,kind,title,locator,source_url,source_version,effective_from,effective_to,fetched_at,body) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        )
+        .run("evidence-c1-34-1", "law", "労働基準法", "第34条", "https://laws.e-gov.go.jp/law/322AC0000000049", "v1", null, null, now, "休憩の本文");
+      database.prepare("UPDATE consultations SET disposition=?, status=? WHERE id=?").run("needs_review", "replied", "consultation-c1");
+      database
+        .prepare("INSERT INTO answers(id,consultation_id,body,confidence,disposition,approved_by,created_at) VALUES (?,?,?,?,?,?,?)")
+        .run("answer-c1", "consultation-c1", "休憩は与えられます[1]。", 0.9, "needs_review", "office", now);
+      database
+        .prepare("INSERT INTO agent_runs(id,consultation_id,task,model,input_hash,evidence_ids_json,confidence,decision,created_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("run-c1", "consultation-c1", "answer", "test-model", "hash", JSON.stringify(["evidence-c1-34-1"]), 0.9, "needs_review", now);
+      const expectedAnswer = {
+        body: "休憩は与えられます[1]。",
+        citations: [expect.objectContaining({ evidenceId: "evidence-c1-34-1", locator: "第34条" })],
+      };
+      const clientResponse = await request(db, await loginCookie(db, clientUserEmail), "GET", "/api/consultations/consultation-c1");
+      expect(clientResponse.status).toBe(200);
+      const clientBody = (await clientResponse.json()) as { consultation: { answer?: unknown } };
+      expect(clientBody.consultation.answer).toEqual(expectedAnswer);
+      const officeResponse = await request(db, await loginCookie(db, "owner@example.com"), "GET", "/api/consultations/consultation-c1?clientId=client-c1");
+      expect(officeResponse.status).toBe(200);
+      const officeBody = (await officeResponse.json()) as { consultation: { answer?: unknown } };
+      expect(officeBody.consultation.answer).toEqual(expectedAnswer);
+    });
+
     it("updates the existing employee and collecting-info case on employee event resubmission", async () => {
       const { db, database } = await seed();
       const cookie = await loginCookie(db, clientUserEmail);
@@ -414,8 +442,8 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
       const cookie = await loginCookie(db, clientUserEmail);
       const response = await request(db, cookie, "GET", "/api/consultations/consultation-c1");
       expect(response.status).toBe(200);
-      const body = (await response.json()) as { consultation: { answer?: string } };
-      if (approvedBy) expect(body.consultation.answer).toBe(expectedAnswer);
+      const body = (await response.json()) as { consultation: { answer?: { body: string; citations: unknown[] } } };
+      if (approvedBy) expect(body.consultation.answer).toMatchObject({ body: expectedAnswer, citations: expect.any(Array) });
       else expect(JSON.stringify(body)).not.toContain("Private answer");
     });
 
@@ -776,7 +804,7 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
     it("refuses every registered route that the client-company allow list does not permit", async () => {
       const { db } = await seed();
       const cookie = await loginCookie(db, clientUserEmail);
-      const exemptPaths = ["/health", "/api/notice", "/api/stripe/webhook"];
+      const exemptPaths = ["/health", "/api/notice", "/api/stripe/webhook", "/api/terms/current"];
       const isExempt = (path: string) => exemptPaths.includes(path) || path.startsWith("/api/auth/");
       const checked = app.routes
         .filter((route) => route.method !== "ALL" && route.path !== "/*")

@@ -45,6 +45,11 @@ export type Env = {
   STRIPE_SECRET_KEY?: string;
   STRIPE_WEBHOOK_SECRET?: string;
   STRIPE_PRICE_ID?: string;
+  PRODUCT_NAME?: string;
+  PRICE_MONTHLY_TAX_INCLUDED_YEN?: string;
+  PRICE_MONTHLY_TAX_EXCLUDED_YEN?: string;
+  AI_ANSWER_MONTHLY_LIMIT?: string;
+  USER_LIMIT?: string;
 };
 
 export type WorkerContext = { Bindings: Env; Variables: { user: User | null; clientCompanyScope: ClientCompanyUserScope | null } };
