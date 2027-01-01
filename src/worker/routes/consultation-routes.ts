@@ -30,6 +30,7 @@ import {
   viewableClientIds,
   type WorkerApp,
 } from "../route-helpers";
+import { isWebScreensEnabled } from "../web-screens-flag";
 
 const generator = (env: Env) => new WorkersAiConsultationAnswerGenerator(env.AI);
 const articleProposer = (env: Env) => new WorkersAiArticleProposer(new WorkersAiBindingArticleGenerator(env.AI));
@@ -273,7 +274,13 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     if (consultation.clientId !== scope) return jsonError("forbidden", 403);
     const repository = consultationRepository(c.env);
     const result = await consultationApprove(
-      { consultationId: c.req.param("id"), clientId: scope, timestamp: now(), approvedBy: c.get("user")?.id ?? "office" },
+      {
+        consultationId: c.req.param("id"),
+        clientId: scope,
+        timestamp: now(),
+        approvedBy: c.get("user")?.id ?? "office",
+        requireWrittenAnswer: isWebScreensEnabled(c.env),
+      },
       { repository },
     );
     if (result.outcome === "not_found") return jsonError("not found", 404);

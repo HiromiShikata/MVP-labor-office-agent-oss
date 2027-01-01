@@ -91,6 +91,7 @@ import { userCreateHandler } from "./user-create-handler";
 import { userImportHandler } from "./user-import-handler";
 import { userOrganizationMembershipHandler, userOrganizationViewHandler } from "./user-organization-handlers";
 import { buildUserSessionClearCookie, buildUserSessionSetCookie, readUserSessionCookie } from "./user-session-cookie";
+import { isWebScreensEnabled } from "./web-screens-flag";
 
 const routePattern = (method: string, path: string) => {
   if (path === "/api/clients/import") return `${method} ${path}`;
@@ -280,7 +281,7 @@ app.use("/*", async (c, next) => {
       (path === "/api/roles" || path.startsWith("/api/roles/") || path === "/api/users" || path.startsWith("/api/users/") || path === "/api/audit-events") &&
       user.tenantId === null
     )
-      return jsonError(path === "/api/users/assignable-clients" ? "forbidden" : "tenant_required", 403);
+      return jsonError(isWebScreensEnabled(c.env) && path === "/api/users/assignable-clients" ? "forbidden" : "tenant_required", 403);
     const repository = new D1RoleRepository(c.env.DB);
     const granted =
       user.tenantId === null || user.role === "Owner" || user.role === "SuperAdmin" ? [] : await repository.listScopesForUser(user.tenantId, user.id);
@@ -534,6 +535,13 @@ app.get("/api/auth/sso/callback", async (c) => {
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/api/notice", (c) => c.json(notice));
 
+// Routes that exist only with the web screens flag on. With the flag off each answers like an unknown route.
+for (const path of ["/api/tenants/:id/owner", "/api/organizations/client-options", "/api/users/assignable-clients"]) {
+  app.use(path, async (c, next) => {
+    if (!isWebScreensEnabled(c.env)) return c.notFound();
+    await next();
+  });
+}
 registerTenantOwnerRoutes(app);
 registerClientOptionRoutes(app);
 registerMeRoutes(app);
