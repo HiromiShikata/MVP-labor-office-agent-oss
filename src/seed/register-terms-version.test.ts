@@ -88,16 +88,23 @@ describe("register terms version script", () => {
     expect(runner.calls[1].args).toContain("--local");
   });
 
-  it.each(["[施行日]", "[各サービスの外部送信先の一覧]", "[各サービスの動作環境]"])(
-    "D5 rejects an unfilled square-bracket placeholder %s and names it in the error",
-    (placeholder) => {
-      const runner = recordingRunner([1]);
-      const bodyFile = bodyFileWith(`本文 ${placeholder}`);
+  it.each([
+    { kind: "terms-of-service", placeholder: "[施行日]" },
+    { kind: "privacy-policy", placeholder: "[施行日]" },
+    { kind: "privacy-policy", placeholder: "[各サービスの外部送信先の一覧]" },
+    { kind: "specified-commercial-transactions", placeholder: "[各サービスの動作環境]" },
+  ])("D5 rejects an unfilled square-bracket placeholder $placeholder for $kind and names it in the error", ({ kind, placeholder }) => {
+    const runner = recordingRunner([1]);
+    const bodyFile = bodyFileWith(`本文 ${placeholder}`);
 
-      expect(() => registerTermsVersion(argsOf([`--body-file=${bodyFile}`, "--target=production"]), runner.run)).toThrow(placeholder);
-      expect(runner.calls).toHaveLength(0);
-    },
-  );
+    expect(() =>
+      registerTermsVersion(
+        [`--kind=${kind}`, "--name=2026-12", "--effective-at=2026-12-01T00:00:00.000Z", `--body-file=${bodyFile}`, "--target=production"],
+        runner.run,
+      ),
+    ).toThrow(placeholder);
+    expect(runner.calls).toHaveLength(0);
+  });
 
   it("D5 accepts a terms body without a square-bracket placeholder", () => {
     const runner = recordingRunner([1]);

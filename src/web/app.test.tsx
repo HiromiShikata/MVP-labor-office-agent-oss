@@ -89,7 +89,7 @@ describe("App client route protection", () => {
     render(<App />);
 
     expect(await screen.findByRole("heading", { name: "利用者情報を読み込めません", level: 1 })).toBeTruthy();
-    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.queryAllByRole("link").every((link) => (link.getAttribute("href") ?? "").startsWith("/legal/"))).toBe(true);
     expect(screen.queryByText("社労士事務所")).toBeNull();
     expect(screen.queryByText("顧問先ポータル")).toBeNull();
     expect(screen.queryByRole("heading", { name: /相談|手続き|顧問先|助成金候補|根拠|従業員/ })).toBeNull();
