@@ -1,0 +1,34 @@
+import { describe, expect, it, vi } from "vitest";
+import { CURRENT_NOTICE_VERSION } from "../consent/notice-version";
+import { procedureCreateFromEmployeeEvent } from "./procedure-create-from-employee-event";
+
+describe("client portal join questions", () => {
+  it("asks for the applicable insurance and does not ask for the prefecture or age", async () => {
+    const repository = {
+      createEmployee: vi.fn(),
+      createProcedure: vi.fn(),
+      createEmployeeEvent: vi.fn(),
+      createDeadline: vi.fn(),
+      createDraft: vi.fn(),
+      createQuestion: vi.fn(),
+      findClientPrefecture: vi.fn().mockResolvedValue("千葉県"),
+    };
+    await procedureCreateFromEmployeeEvent(
+      { clientId: "client-1", kind: "join", employee: { displayName: "山田太郎", birthDate: "1981-08-15" } },
+      {
+        repository: repository as never,
+        consent: {
+          findLatest: vi.fn().mockResolvedValue({ clientId: "client-1", noticeVersion: CURRENT_NOTICE_VERSION, consentedBy: "c", consentedAt: "now" }),
+          save: vi.fn(),
+        },
+        createId: vi.fn().mockReturnValue("id"),
+        timestamp: vi.fn().mockReturnValue("now"),
+        requesterRole: "client",
+      },
+    );
+    const asked = repository.createQuestion.mock.calls.map(([question]) => question.fieldKey);
+    expect(asked).toContain("applicableInsurance");
+    expect(asked).not.toContain("prefecture");
+    expect(asked).not.toContain("ageYears");
+  });
+});
