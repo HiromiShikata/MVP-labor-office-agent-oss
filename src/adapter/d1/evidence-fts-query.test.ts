@@ -1,5 +1,5 @@
 import { createRequire } from "node:module";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { expandWithStatutoryTerms } from "../../domain/consultation/statutory-term-glossary";
 import { migratedDatabaseImage } from "../../migrated-database-template";
 import { D1ConsultationRepository } from "./D1ConsultationRepository";
@@ -26,14 +26,6 @@ function migratedDatabase(): SqliteDatabase {
 }
 
 describe("buildEvidenceMatchQuery", () => {
-  let sharedDatabase: SqliteDatabase | undefined;
-  beforeAll(() => {
-    sharedDatabase = migratedDatabase();
-  });
-  afterAll(() => {
-    sharedDatabase?.close();
-  });
-
   it.each([
     ["スタッフの残業", ["労働者", "時間外労働"]],
     ["有給を取りたい", ["年次有給休暇"]],
@@ -55,11 +47,11 @@ describe("buildEvidenceMatchQuery", () => {
     "あいうえお",
     "ab",
   ])("returns an executable query or null for hostile input %j", (text) => {
-    const database = sharedDatabase;
-    if (database === undefined) throw new Error("expected the shared database");
+    const database = migratedDatabase();
     const expression = buildEvidenceMatchQuery(text);
     if (expression === null) expect(database.prepare("SELECT 1").all()).toEqual([{ 1: 1 }]);
     else expect(() => database.prepare(EVIDENCE_FTS_SQL).all(expression)).not.toThrow();
+    database.close();
   });
 
   it("keeps at most 80 windows and scopes them to body", () => {
@@ -72,12 +64,12 @@ describe("buildEvidenceMatchQuery", () => {
 
   it("never raises an FTS syntax error for every evaluation question", async () => {
     const { default: cases } = await import("../../../eval/qa-cases.json");
-    const database = sharedDatabase;
-    if (database === undefined) throw new Error("expected the shared database");
+    const database = migratedDatabase();
     for (const item of cases) {
       const expression = buildEvidenceMatchQuery(item.question);
       if (expression !== null) expect(() => database.prepare(EVIDENCE_FTS_SQL).all(expression)).not.toThrow();
     }
+    database.close();
   });
 });
 

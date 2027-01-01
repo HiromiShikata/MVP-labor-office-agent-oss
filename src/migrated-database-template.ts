@@ -1,12 +1,6 @@
 import { inject } from "vitest";
 
-let decodedMigratedImage: Uint8Array | undefined;
-const decodeMigratedImage = (): Uint8Array => {
-  const decoded = decodedMigratedImage ?? Buffer.from(inject("migratedDatabaseImages").all, "base64");
-  decodedMigratedImage = decoded;
-  return decoded;
-};
-export const migratedDatabaseImage = (): Uint8Array => decodeMigratedImage();
+export const migratedDatabaseImage = (): Uint8Array => Buffer.from(inject("migratedDatabaseImages").all, "base64");
 
 export const migratedDatabaseImageBefore = (
   migrationName: "0012_tenant_user_auth.sql" | "0013_tenant_roles_audit.sql" | "0040_law_locator_branch_article.sql",

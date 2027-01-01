@@ -6,12 +6,7 @@ export default defineConfig({
     projects: [
       {
         extends: true,
-        test: {
-          name: "node",
-          environment: "node",
-          include: ["src/**/*.test.ts"],
-          setupFiles: ["./src/pbkdf2-derivation-cache.setup.ts"],
-        },
+        test: { name: "node", environment: "node", include: ["src/**/*.test.ts"] },
       },
       {
         extends: true,
