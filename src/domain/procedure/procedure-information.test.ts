@@ -15,11 +15,12 @@ describe("listProcedureInformation", () => {
       "hiredOn",
       "monthlyPayYen",
       "employmentType",
+      "applicableInsurance",
       "address",
       "pensionOrPersonalNumber",
       "hasDependents",
     ]);
-    expect(items.map((item) => item.value)).toEqual(Array(9).fill(null));
+    expect(items.map((item) => item.value)).toEqual(Array(10).fill(null));
   });
 
   it.each([

@@ -156,7 +156,7 @@ export async function procedureCreateFromEmployeeEvent(
     ? [
         ...missingFields.filter(
           (fieldKey) =>
-            fieldKey !== "applicableInsurance" && fieldKey !== "ageYears" && (fieldKey !== "prefecture" || procedureEmployee.prefecture === undefined),
+            fieldKey !== "ageYears" && (fieldKey !== "prefecture" || procedureEmployee.prefecture === undefined),
         ),
         ...(procedureEmployee.ageYears === undefined ? ["birthDate"] : []),
       ]
