@@ -15,7 +15,8 @@ export type ProcedureCreateFromEmployeeEventResult =
       missingFields: string[];
       questions?: Array<{ fieldKey: string; label: string; text: string }>;
     }
-  | { outcome: "invalid_hired_on" | "unsupported_monthly_remuneration" | "unsupported_prefecture"; missingFields: string[] }
+  | { outcome: "invalid_hired_on" | "unsupported_monthly_remuneration"; missingFields: string[] }
+  | { outcome: "unsupported_prefecture"; missingFields: string[]; prefecture: string }
   | { outcome: "collecting_info"; procedureCaseId: string; missingFields: string[]; questions: Array<{ fieldKey: string; label: string; text: string }> }
   | { outcome: "consent_required" | "invalid_procedure_case" }
   | { outcome: "employee_not_found" | "employee_already_left" };
@@ -190,7 +191,8 @@ export async function procedureCreateFromEmployeeEvent(
       fiscalYearMonth: (employee.hiredOn as string).slice(0, 7),
     });
   } catch (error) {
-    return { outcome: error instanceof UnsupportedPrefectureError ? "unsupported_prefecture" : "unsupported_monthly_remuneration", missingFields: [] };
+    if (error instanceof UnsupportedPrefectureError) return { outcome: "unsupported_prefecture", missingFields: [], prefecture: error.prefecture };
+    return { outcome: "unsupported_monthly_remuneration", missingFields: [] };
   }
   const draftId = ports.createId();
   if (existing) {

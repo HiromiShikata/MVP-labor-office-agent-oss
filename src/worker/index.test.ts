@@ -1911,7 +1911,7 @@ describe("remaining backend contract", () => {
       },
     });
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "unsupported_prefecture" });
+    expect(await response.json()).toEqual({ error: "unsupported_prefecture", prefecture: "架空県" });
   });
 
   it("returns needs_review for an AI generation failure", async () => {

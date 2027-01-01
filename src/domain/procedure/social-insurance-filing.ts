@@ -26,7 +26,7 @@ export function buildSocialInsuranceFiling(input: {
     });
   } catch (error) {
     if (error instanceof UnsupportedPrefectureError) return null;
-    return null;
+    throw error;
   }
   const row = findPremiumRateRow(input.monthlyPayYen);
   if (!row) return null;
