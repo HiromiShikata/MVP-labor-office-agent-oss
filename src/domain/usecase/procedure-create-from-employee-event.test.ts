@@ -51,17 +51,20 @@ describe("procedureCreateFromEmployeeEvent", () => {
 
   describe("leave", () => {
     it.each([
-      { employee: { applicableInsurance: "健康保険・厚生年金保険" }, missing: "displayName" },
-      { employee: { displayName: "  ", applicableInsurance: "健康保険・厚生年金保険" }, missing: "displayName" },
-      { employee: { displayName: "山田太郎" }, missing: "applicableInsurance" },
-      { employee: { displayName: "山田太郎", applicableInsurance: "" }, missing: "applicableInsurance" },
-    ])("records a resignation without $missing and lists the missing field", async ({ employee, missing }) => {
+      { employee: { applicableInsurance: "健康保険・厚生年金保険" }, missing: ["displayName"] },
+      { employee: { displayName: "  ", applicableInsurance: "健康保険・厚生年金保険" }, missing: ["displayName"] },
+      { employee: { displayName: "山田太郎" }, missing: ["applicableInsurance"] },
+      { employee: { displayName: "山田太郎", applicableInsurance: "" }, missing: ["applicableInsurance"] },
+      { employee: {}, missing: ["displayName", "applicableInsurance"] },
+    ])("records a resignation and stores missing fields $missing in the draft validation", async ({ employee, missing }) => {
       const repository = fakeRepository();
       const result = await procedureCreateFromEmployeeEvent({ clientId: "client-1", kind: "leave", leaveDate: "2026-09-30", employee }, ports(repository));
-      expect(result).toMatchObject({ outcome: "created", missingFields: [missing] });
+      expect(result).toMatchObject({ outcome: "created", missingFields: missing });
       expect(repository.createProcedure).toHaveBeenCalledTimes(1);
       expect(repository.createDraft).toHaveBeenCalledTimes(1);
       expect(repository.createDeadline).toHaveBeenCalledTimes(1);
+      const draftPayload = JSON.parse(vi.mocked(repository.createDraft).mock.calls[0][0].payload);
+      expect(draftPayload.validation.errors).toEqual(missing);
     });
 
     it.each([
@@ -83,7 +86,13 @@ describe("procedureCreateFromEmployeeEvent", () => {
       expect(vi.mocked(repository.createDraft)).toHaveBeenCalledWith({
         id: "id",
         procedureCaseId: "id",
-        payload: JSON.stringify({ displayName: "山田太郎", applicableInsurance: "健康保険・厚生年金保険", leaveDate, lossDate }),
+        payload: JSON.stringify({
+          displayName: "山田太郎",
+          applicableInsurance: "健康保険・厚生年金保険",
+          leaveDate,
+          lossDate,
+          validation: { errors: [] },
+        }),
         schemaVersion: "shaho-loss-v1",
       });
     });
