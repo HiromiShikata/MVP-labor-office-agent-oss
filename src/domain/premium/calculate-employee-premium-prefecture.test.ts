@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateEmployeePremium } from "./calculate-employee-premium";
+import { buildPremiumRateRow, calculateEmployeePremium, UnsupportedPrefectureError } from "./calculate-employee-premium";
 
 describe("calculateEmployeePremium for prefectures", () => {
+  const prototypePrefectures = ["constructor", "toString", "__proto__", "hasOwnProperty"];
   const cases = [
     {
       name: "charges Tokyo care insurance for age 40",
@@ -32,5 +33,27 @@ describe("calculateEmployeePremium for prefectures", () => {
     } catch (error) {
       expect(error).toMatchObject({ code: "unsupported_prefecture", prefecture: "架空県" });
     }
+  });
+
+  it.each(prototypePrefectures)("rejects prototype property name %s", (prefecture) => {
+    let error: unknown;
+    try {
+      calculateEmployeePremium({ standardRemunerationYen: 320000, prefecture, ageYears: 40, fiscalYearMonth: "2026-04" });
+    } catch (caughtError) {
+      error = caughtError;
+    }
+    expect(error).toBeInstanceOf(UnsupportedPrefectureError);
+    expect(error).toMatchObject({ code: "unsupported_prefecture", prefecture });
+  });
+
+  it.each(prototypePrefectures)("rejects prototype property name %s in premium rate row", (prefecture) => {
+    let error: unknown;
+    try {
+      buildPremiumRateRow({ grade: 12, prefecture });
+    } catch (caughtError) {
+      error = caughtError;
+    }
+    expect(error).toBeInstanceOf(UnsupportedPrefectureError);
+    expect(error).toMatchObject({ code: "unsupported_prefecture", prefecture });
   });
 });
