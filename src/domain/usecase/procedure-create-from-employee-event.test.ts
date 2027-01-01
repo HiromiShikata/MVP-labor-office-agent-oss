@@ -1,6 +1,35 @@
 import { describe, expect, it, vi } from "vitest";
 import { procedureCreateFromEmployeeEvent } from "./procedure-create-from-employee-event";
 
+const consentedAt = (noticeVersion: string) => ({
+  findLatest: vi.fn().mockResolvedValue({ clientId: "client-1", noticeVersion, consentedBy: "client-1", consentedAt: "now" }),
+  save: vi.fn(),
+});
+
+const fakeRepository = (overrides: Record<string, unknown> = {}) =>
+  ({
+    createEmployee: vi.fn(),
+    findEmployee: vi.fn(),
+    markEmployeeLeft: vi.fn(),
+    createProcedure: vi.fn(),
+    createEmployeeEvent: vi.fn(),
+    createDeadline: vi.fn(),
+    createDraft: vi.fn(),
+    createQuestion: vi.fn(),
+    find: vi.fn(),
+    findDeadline: vi.fn().mockResolvedValue(null),
+    resumeEmployeeEvent: vi.fn().mockResolvedValue(true),
+    ...overrides,
+  }) as never;
+
+const ports = (repository: unknown) => ({
+  repository: repository as never,
+  consent: consentedAt("v3"),
+  createId: vi.fn().mockReturnValue("id"),
+  timestamp: vi.fn().mockReturnValue("now"),
+  noticeVersion: "v3",
+});
+
 describe("procedureCreateFromEmployeeEvent", () => {
   it.each([
     { noticeVersion: "v1", expected: "consent_required" },
@@ -17,5 +46,69 @@ describe("procedureCreateFromEmployeeEvent", () => {
       },
     );
     expect(result.outcome).toBe(expected);
+  });
+
+  describe("leave", () => {
+    it.each([
+      { leaveDate: "2026-09-30", lossDate: "2026-10-01", deadlineOn: "2026-10-06" },
+      { leaveDate: "2026-12-31", lossDate: "2027-01-01", deadlineOn: "2027-01-06" },
+    ])("saves the loss draft and a deadline for resignation on $leaveDate", async ({ leaveDate, lossDate, deadlineOn }) => {
+      const repository = fakeRepository();
+      const result = await procedureCreateFromEmployeeEvent(
+        {
+          clientId: "client-1",
+          kind: "leave",
+          leaveDate,
+          employee: { displayName: "山田太郎", applicableInsurance: "健康保険・厚生年金保険" },
+        },
+        ports(repository),
+      );
+      expect(result).toMatchObject({ outcome: "created", deadlineOn, missingFields: [] });
+      expect(vi.mocked(repository.createDeadline)).toHaveBeenCalledWith({ id: "id", procedureCaseId: "id", dueOn: deadlineOn });
+      expect(vi.mocked(repository.createDraft)).toHaveBeenCalledWith({
+        id: "id",
+        procedureCaseId: "id",
+        payload: JSON.stringify({ displayName: "山田太郎", applicableInsurance: "健康保険・厚生年金保険", leaveDate, lossDate }),
+      });
+    });
+  });
+
+  describe("join with incomplete information", () => {
+    const incompleteJoin = { displayName: "山田太郎", hiredOn: "2027-01-13" };
+
+    it("saves the deadline five days after the hire date while information is still being collected", async () => {
+      const repository = fakeRepository();
+      const result = await procedureCreateFromEmployeeEvent({ clientId: "client-1", kind: "join", employee: incompleteJoin }, ports(repository));
+      expect(result.outcome).toBe("collecting_info");
+      expect(vi.mocked(repository.createDeadline)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(repository.createDeadline)).toHaveBeenCalledWith({ id: "id", procedureCaseId: "id", dueOn: "2027-01-18" });
+    });
+
+    it("saves no deadline while the hire date is unknown", async () => {
+      const repository = fakeRepository();
+      const result = await procedureCreateFromEmployeeEvent({ clientId: "client-1", kind: "join", employee: { displayName: "山田太郎" } }, ports(repository));
+      expect(result.outcome).toBe("collecting_info");
+      expect(vi.mocked(repository.createDeadline)).not.toHaveBeenCalled();
+    });
+
+    it("does not add a second deadline when the case already has one", async () => {
+      const repository = fakeRepository({
+        find: vi.fn().mockResolvedValue({
+          id: "procedure-1",
+          clientId: "client-1",
+          employeeId: "employee-1",
+          kind: "social_insurance_acquisition",
+          status: "collecting_info",
+          eventDate: "2027-01-13",
+          createdAt: "earlier",
+        }),
+        findDeadline: vi.fn().mockResolvedValue({ id: "deadline-1", procedureCaseId: "procedure-1", dueOn: "2027-01-18" }),
+      });
+      await procedureCreateFromEmployeeEvent(
+        { clientId: "client-1", kind: "join", procedureCaseId: "procedure-1", employee: incompleteJoin },
+        ports(repository),
+      );
+      expect(vi.mocked(repository.createDeadline)).not.toHaveBeenCalled();
+    });
   });
 });
