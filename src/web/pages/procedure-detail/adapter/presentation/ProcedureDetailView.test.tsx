@@ -95,17 +95,19 @@ describe("ProcedureDetailView resignation detail", () => {
     },
   } as never;
 
+  const paragraphsWithText = (text: string) => screen.queryAllByText((_, element) => element?.tagName === "P" && element.textContent === text);
+
   it("labels the draft fields in Japanese and shows dates in the Japanese form", () => {
     render(<ProcedureDetailView model={model} onApprove={() => undefined} onSaveLeaveDate={() => undefined} />);
-    expect(screen.getByText("氏名　山田太郎")).toBeTruthy();
-    expect(screen.getByText("加入保険　健康保険")).toBeTruthy();
-    expect(screen.getByText("資格喪失日　2026年10月1日")).toBeTruthy();
+    expect(paragraphsWithText("氏名　山田太郎")).toHaveLength(1);
+    expect(paragraphsWithText("加入保険　健康保険")).toHaveLength(1);
+    expect(paragraphsWithText("資格喪失日　2026年10月1日")).toHaveLength(1);
     expect(screen.queryByText(/displayName|applicableInsurance|lossDate|leaveDate/)).toBeNull();
   });
 
   it("shows the resignation date as 退社日 with no hire date line", () => {
     render(<ProcedureDetailView model={model} onApprove={() => undefined} onSaveLeaveDate={() => undefined} />);
-    expect(screen.getAllByText("退社日　2026年9月30日")).toHaveLength(1);
+    expect(paragraphsWithText("退社日　2026年9月30日")).toHaveLength(1);
     expect(screen.queryByText(/入社日/)).toBeNull();
   });
 

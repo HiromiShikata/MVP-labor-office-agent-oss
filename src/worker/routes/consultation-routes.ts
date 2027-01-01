@@ -270,7 +270,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     if (!consultation) return jsonError("not found", 404);
     if (consultation.clientId !== scope) return jsonError("forbidden", 403);
     const result = await consultationApprove(
-      { consultationId: c.req.param("id"), clientId: scope, timestamp: now() , approvedBy: c.get("user")?.id ?? "office" },
+      { consultationId: c.req.param("id"), clientId: scope, timestamp: now(), approvedBy: c.get("user")?.id ?? "office" },
       { repository: consultationRepository(c.env) },
     );
     if (result.outcome === "not_found") return jsonError("not found", 404);

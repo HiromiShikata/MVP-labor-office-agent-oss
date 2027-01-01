@@ -403,7 +403,7 @@ describe("procedure detail data and questions", () => {
     expect(response.status).toBe(200);
     const { detail } = (await response.json()) as DetailBody;
     expect(detail?.clientName).toBe("Client A");
-    expect(detail?.employee).toEqual({ displayName: "山田太郎", ageYears: 42, hiredOn: "2027-01-13" });
+    expect(detail?.employee).toEqual({ displayName: "山田太郎", ageYears: 42, hiredOn: "2027-01-13", leaveDate: null });
     expect(detail?.filing?.monthlyPayYen).toBe(320000);
     expect(detail?.filing?.health.grade).toBe(23);
     expect(detail?.filing?.pension?.grade).toBe(20);
