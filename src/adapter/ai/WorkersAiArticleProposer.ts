@@ -5,6 +5,7 @@ import type { ProposedArticle } from "../../domain/consultation/article-proposal
 import { buildArticleProposalPrompt, parseArticleProposalText } from "../../domain/consultation/article-proposal";
 import { ArticleProposalFailure } from "./AnthropicArticleProposer";
 import type { WorkersAiBinding } from "./WorkersAiConsultationAnswerGenerator";
+import { readWorkersAiChatOutput, workersAiChatRequest } from "./workers-ai-chat";
 
 export type WorkersAiArticleGenerator = {
   generate(prompt: { system: string; user: string }): Promise<{ text: string; inputTokens: number; outputTokens: number; neurons: number }>;
@@ -24,17 +25,12 @@ export class WorkersAiBindingArticleGenerator implements WorkersAiArticleGenerat
   ) {}
 
   async generate(prompt: { system: string; user: string }) {
-    const result = (await this.ai.run(this.model, {
-      messages: [
-        { role: "system", content: prompt.system },
-        { role: "user", content: prompt.user },
-      ],
-      max_tokens: CONSULTATION_MAX_OUTPUT_TOKENS,
-    })) as { response?: string; usage?: { prompt_tokens?: number; completion_tokens?: number } };
-    const inputTokens = result.usage?.prompt_tokens ?? promptInputTokenBound(prompt);
-    const outputTokens = result.usage?.completion_tokens ?? CONSULTATION_MAX_OUTPUT_TOKENS;
+    const result = await this.ai.run(this.model, workersAiChatRequest({ model: this.model, prompt, maxOutputTokens: CONSULTATION_MAX_OUTPUT_TOKENS }));
+    const output = readWorkersAiChatOutput(result);
+    const inputTokens = output.inputTokens ?? promptInputTokenBound(prompt);
+    const outputTokens = output.outputTokens ?? CONSULTATION_MAX_OUTPUT_TOKENS;
     return {
-      text: result.response ?? "",
+      text: output.text ?? "",
       inputTokens,
       outputTokens,
       neurons: convertTokensToNeurons({ model: this.model, inputTokens, outputTokens }),
