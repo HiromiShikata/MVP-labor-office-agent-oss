@@ -896,7 +896,7 @@ export const matrixRows: MatrixRow[] = [
     path: "/api/clients/import",
     body: { csv: "name,prefecture,municipality,industry,employee_band\nImported,p,m,i,e", confirm: true },
     success: 200,
-    allow: matrixT("client-and-employee-register"),
+    allow: matrixB("client-and-employee-register"),
     owner: true,
     superAdmin: false,
   },

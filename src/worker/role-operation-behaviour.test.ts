@@ -172,17 +172,30 @@ describe("GET /api/organizations/client-options", () => {
 });
 
 const imports = [
-  { path: "/api/users/import", csv: "name,email,role,organization\nTaro,taro@example.com,Target,", table: "users", operation: "user-manage" as const },
-  { path: "/api/organizations/import", csv: "kind,name\ndepartment,Field", table: "organizations", operation: "organization-manage" as const },
+  {
+    path: "/api/users/import",
+    csv: "name,email,role,organization\nTaro,taro@example.com,Target,",
+    table: "users",
+    operation: "user-manage" as const,
+    viewableRefused: true,
+  },
+  {
+    path: "/api/organizations/import",
+    csv: "kind,name\ndepartment,Field",
+    table: "organizations",
+    operation: "organization-manage" as const,
+    viewableRefused: true,
+  },
   {
     path: "/api/clients/import",
     csv: "name,prefecture,municipality,industry,employee_band\nNew client,東京都,港区,小売,1-10",
     table: "clients",
     operation: "client-and-employee-register" as const,
+    viewableRefused: false,
   },
 ];
 
-describe.each(imports)("POST $path $operation requirement", ({ path, csv, table, operation }) => {
+describe.each(imports)("POST $path $operation requirement", ({ path, csv, table, operation, viewableRefused }) => {
   it.each([
     ["the Owner", "owner-a", []],
     ["a tenant operation holder", "staff-a", [grant(operation)]],
@@ -193,8 +206,8 @@ describe.each(imports)("POST $path $operation requirement", ({ path, csv, table,
     expect(response.status).not.toBe(403);
   });
 
-  it.each([
-    ["a viewable operation holder", [viewable(operation)]],
+  const refusedRows: Array<[string, RoleOperationGrant[]]> = [
+    ...(viewableRefused ? [["a viewable operation holder", [viewable(operation)]] as [string, RoleOperationGrant[]]] : []),
     [
       "a holder of the other management operations",
       [
@@ -205,12 +218,23 @@ describe.each(imports)("POST $path $operation requirement", ({ path, csv, table,
       ],
     ],
     ["a user without operations", []],
-  ])("returns 403 to %s and writes nothing", async (_name, grants) => {
+  ];
+
+  it.each(refusedRows)("returns 403 to %s and writes nothing", async (_name, grants) => {
     const { call, createRole, count } = await seed(grants);
     await createRole("Target", []);
     const before = count(`SELECT COUNT(*) AS count FROM ${table}`);
     expect((await call("staff-a", "POST", path, { csv, confirm: true })).status).toBe(403);
     expect(count(`SELECT COUNT(*) AS count FROM ${table}`)).toBe(before);
+  });
+
+  it.runIf(!viewableRefused)("accepts a viewable operation holder and writes the rows", async () => {
+    const { call, createRole, count } = await seed([viewable(operation)]);
+    await createRole("Target", []);
+    const before = count(`SELECT COUNT(*) AS count FROM ${table}`);
+    const response = await call("staff-a", "POST", path, { csv, confirm: true });
+    expect(response.status).toBe(200);
+    expect(count(`SELECT COUNT(*) AS count FROM ${table}`)).toBe(before + 1);
   });
 });
 
