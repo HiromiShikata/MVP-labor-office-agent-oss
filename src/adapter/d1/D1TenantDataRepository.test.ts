@@ -10,8 +10,10 @@ type SqliteDatabase = {
   prepare(sql: string): { all(...values: unknown[]): unknown[]; get(...values: unknown[]): unknown; run(...values: unknown[]): unknown };
   close(): void;
 };
+type D1StatementLike = { first<T>(): Promise<T | null>; all<T>(): Promise<{ results: T[] }>; run(): Promise<unknown>; runSync(): unknown };
 type D1DatabaseLike = {
-  prepare(sql: string): { bind(...values: unknown[]): { first<T>(): Promise<T | null>; all<T>(): Promise<{ results: T[] }>; run(): Promise<unknown> } };
+  prepare(sql: string): { bind(...values: unknown[]): D1StatementLike };
+  batch(statements: D1StatementLike[]): Promise<unknown[]>;
 };
 const expectedTables = [
   "tenants",
@@ -22,6 +24,7 @@ const expectedTables = [
   "user_clients",
   "audit_events",
   "tenant_sso_connections",
+  "terms_consents",
   "clients",
   "employees",
   "employee_events",
@@ -60,6 +63,7 @@ const tenantRowCountQueries: Record<string, { sql: string; values: (tenantId: st
     sql: "SELECT COUNT(*) AS count FROM tenant_sso_connections WHERE tenant_id=?",
     values: (tenantId) => [tenantId],
   },
+  terms_consents: { sql: "SELECT COUNT(*) AS count FROM terms_consents WHERE tenant_id=?", values: (tenantId) => [tenantId] },
   clients: { sql: "SELECT COUNT(*) AS count FROM clients WHERE tenant_id=?", values: (tenantId) => [tenantId] },
   employees: {
     sql: "SELECT COUNT(*) AS count FROM employees JOIN clients ON clients.id=employees.client_id WHERE clients.tenant_id=?",
@@ -145,11 +149,25 @@ const createD1Database = (database: SqliteDatabase): D1DatabaseLike => ({
         return { results: database.prepare(sql).all(...values) as T[] };
       },
       async run() {
+        return statement.runSync();
+      },
+      runSync() {
         database.prepare(sql).run(...values);
         return { success: true };
       },
     };
     return statement;
+  },
+  batch(statements) {
+    database.exec("BEGIN");
+    try {
+      const results = statements.map((statement) => statement.runSync());
+      database.exec("COMMIT");
+      return Promise.resolve(results);
+    } catch (error) {
+      database.exec("ROLLBACK");
+      return Promise.reject(error);
+    }
   },
 });
 const migrated = () => {
@@ -158,6 +176,8 @@ const migrated = () => {
   database.exec(`
     INSERT INTO tenants(id,name,created_at) VALUES ('tenant-a','Tenant A','2026-01-01T00:00:00.000Z'),('tenant-b','Tenant B','2026-01-01T00:00:00.000Z');
     INSERT INTO users(id,tenant_id,email,password_hash,role,created_at) VALUES ('user-a','tenant-a','a@example.test','hash-a','Owner','2026-01-01T00:00:00.000Z'),('user-b','tenant-b','b@example.test','hash-b','Owner','2026-01-01T00:00:00.000Z');
+    INSERT INTO terms_versions(id,kind,name,effective_at,body) VALUES ('terms-version-a','terms-of-service','Tenant A Terms','2026-01-01T00:00:00.000Z','Terms A'),('terms-version-b','privacy-policy','Tenant B Terms','2026-01-01T00:00:00.000Z','Terms B');
+    INSERT INTO terms_consents(id,tenant_id,user_id,terms_version_id,consented_at) VALUES ('terms-consent-a','tenant-a','user-a','terms-version-a','2026-01-01T00:00:00.000Z'),('terms-consent-b','tenant-b','user-b','terms-version-b','2026-01-01T00:00:00.000Z');
     INSERT INTO roles(id,tenant_id,name,created_at) VALUES ('role-a','tenant-a','Role A','2026-01-01T00:00:00.000Z'),('role-b','tenant-b','Role B','2026-01-01T00:00:00.000Z');
     INSERT INTO role_scopes(role_id,scope) VALUES ('role-a','client'),('role-b','client');
     INSERT INTO user_roles(user_id,role_id) VALUES ('user-a','role-a'),('user-b','role-b');
@@ -216,6 +236,25 @@ describe("D1TenantDataRepository", () => {
       expect(database.prepare(countQuery.sql).get(...countQuery.values("tenant-a"))).toEqual({ count: 0 });
       expect((database.prepare(countQuery.sql).get(...countQuery.values("tenant-b")) as { count: number }).count).toBeGreaterThan(0);
     }
+    database.close();
+  });
+
+  it("keeps every tenant row when one deletion statement fails, because the deletion runs as one batch", async () => {
+    const { database, db } = migrated();
+    database.exec("CREATE TRIGGER fail_user_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT, 'forced failure'); END;");
+    const countTenantRows = () =>
+      Object.fromEntries(
+        [...expectedTables, "user_sessions", "tenant_sso_login_attempts"].map((table) => {
+          const countQuery = tenantRowCountQueries[table];
+          return [table, (database.prepare(countQuery.sql).get(...countQuery.values("tenant-a")) as { count: number }).count];
+        }),
+      );
+    const before = countTenantRows();
+    expect(before.users).toBe(1);
+    expect(before.audit_events + before.terms_consents + before.user_sessions).toBeGreaterThan(0);
+    await expect(new D1TenantDataRepository(db as never).deleteTenantData("tenant-a")).rejects.toThrow();
+    expect(countTenantRows()).toEqual(before);
+    expect(database.prepare("SELECT id FROM tenants").all()).toEqual([{ id: "tenant-a" }, { id: "tenant-b" }]);
     database.close();
   });
 
