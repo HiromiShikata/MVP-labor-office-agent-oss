@@ -8,14 +8,28 @@ export function PortalConsultationPage() {
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ purpose: string; answerReview: string; processing: string; retention: string; noticeVersion: string } | null>(null);
+  const [notice, setNotice] = useState<{
+    purpose: string;
+    answerReview: string;
+    processing: string;
+    retention: string;
+    consent: string;
+    noticeVersion: string;
+  } | null>(null);
   const [noticeError, setNoticeError] = useState(false);
   useEffect(() => {
     globalThis
       .fetch("/api/notice")
       .then(async (response) => {
         if (!response.ok) throw new Error(`Request failed: ${response.status}`);
-        return (await response.json()) as { purpose: string; answerReview: string; processing: string; retention: string; noticeVersion: string };
+        return (await response.json()) as {
+          purpose: string;
+          answerReview: string;
+          processing: string;
+          retention: string;
+          consent: string;
+          noticeVersion: string;
+        };
       })
       .then(setNotice)
       .catch(() => setNoticeError(true));
