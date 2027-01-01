@@ -50,10 +50,19 @@ export function App() {
     if (!webScreensEnabled) return;
     fetch("/api/me")
       .then((response) => {
+        if (response.status === 401 && window.location.pathname === "/") {
+          window.location.replace("/login");
+          return null;
+        }
+        if (response.status === 401 && window.location.pathname === "/login") return null;
         if (!response.ok) throw new Error("Unable to load principal");
         return response.json() as Promise<{ role?: string | null; kind?: "client" | "office"; clientId?: string | null }>;
       })
       .then((principal) => {
+        if (principal === null) {
+          setReady(true);
+          return;
+        }
         if (principal.role === undefined || !knownPrincipalRoles.includes(principal.role)) throw new Error("Unknown principal role");
         const contact = principal.kind === "client" || typeof principal.clientId === "string";
         setClientContact(contact);
