@@ -105,7 +105,7 @@ termsRoutes.get("/api/application/confirmation", async (c) => {
     paymentMethod: "クレジットカード",
     serviceStartTiming: "決済完了後に提供開始",
     autoRenewal: "毎月自動更新",
-    cancellationTerms: "次回更新日の前日までに解約",
+    cancellationTerms: "解約を申告した時点から自動更新を停止します。払い済みの期間の末日まで利用でき、期間の途中で解約しても払い済みの料金は返金しません。",
     dataRetentionDaysAfterContractEnd: 90,
   });
 });

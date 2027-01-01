@@ -78,7 +78,7 @@ describe("application confirmation route", () => {
       paymentMethod: expect.any(String),
       serviceStartTiming: expect.any(String),
       autoRenewal: expect.any(String),
-      cancellationTerms: expect.any(String),
+      cancellationTerms: "解約を申告した時点から自動更新を停止します。払い済みの期間の末日まで利用でき、期間の途中で解約しても払い済みの料金は返金しません。",
       dataRetentionDaysAfterContractEnd: 90,
     });
   });
