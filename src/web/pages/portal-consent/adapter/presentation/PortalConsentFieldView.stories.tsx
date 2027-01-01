@@ -7,8 +7,10 @@ export default meta;
 export const ConsentRequired: StoryObj<typeof meta> = {
   args: {
     notice: {
-      purpose: "労務手続きの作成と進捗管理のために利用します。",
-      retention: "手続きの完了と確認に必要な期間保存します。",
+      purpose: "利用目的は、労務相談への回答案と入退社等の手続き案の作成、期限の管理、回答の品質の確認です。",
+      answerReview: "回答案は AI が作り、社会保険労務士が内容を確かめてから返信します。",
+      processing: "入力した内容は Cloudflare Workers AI で処理され、AI の学習には使われません。",
+      retention: "必要な期間だけ保存し、不要となったデータは削除します。",
     },
   },
 };

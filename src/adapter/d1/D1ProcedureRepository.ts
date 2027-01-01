@@ -87,7 +87,14 @@ export class D1ProcedureRepository implements ProcedureRepository {
   async createDraft(record: Parameters<ProcedureRepository["createDraft"]>[0]) {
     await this.db
       .prepare("INSERT INTO application_drafts(id,procedure_case_id,schema_version,payload_json,validation_json,status) VALUES(?,?,?,?,?,?)")
-      .bind(record.id, record.procedureCaseId, "shaho-acquisition-v1", record.payload, JSON.stringify({ errors: [] }), record.status ?? "drafted")
+      .bind(
+        record.id,
+        record.procedureCaseId,
+        record.schemaVersion ?? "shaho-acquisition-v1",
+        record.payload,
+        JSON.stringify({ errors: [] }),
+        record.status ?? "drafted",
+      )
       .run();
   }
   async list(clientId: string, status: string | null, kind: string | null = null, dueWithin: string | null = null) {

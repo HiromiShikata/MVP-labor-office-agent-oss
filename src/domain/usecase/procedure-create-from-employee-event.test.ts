@@ -70,6 +70,7 @@ describe("procedureCreateFromEmployeeEvent", () => {
         id: "id",
         procedureCaseId: "id",
         payload: JSON.stringify({ displayName: "山田太郎", applicableInsurance: "健康保険・厚生年金保険", leaveDate, lossDate }),
+        schemaVersion: "shaho-loss-v1",
       });
     });
   });

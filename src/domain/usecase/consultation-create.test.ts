@@ -108,7 +108,7 @@ describe("consultationCreate", () => {
     expect(taskPorts.evidence.findEvidenceByArticles).toHaveBeenCalledWith([{ lawTitle: "労働基準法", locator: "第1条" }]);
   });
   it("rejects every non-current notice version even if the configured version matches it", async () => {
-    for (const version of ["v1", "v2", "v4", ""]) {
+    for (const version of ["v1", "v2", "v3", ""]) {
       const taskPorts = ports({
         noticeVersion: version,
         consent: { findLatest: vi.fn().mockResolvedValue({ clientId: "c1", noticeVersion: version, consentedBy: "user", consentedAt: "now" }), save: vi.fn() },

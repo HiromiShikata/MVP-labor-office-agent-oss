@@ -139,7 +139,7 @@ describe("screen behavior contracts", () => {
   it("updates the portal consultation query after the successful list loads", async () => {
     window.history.pushState({}, "", "/portal/consultations");
     router({
-      "GET /api/notice": response({ purpose: "利用目的", retention: "保存期間", scope: "範囲", noticeVersion: "v3" }),
+      "GET /api/notice": response({ purpose: "利用目的", retention: "保存期間", scope: "範囲", noticeVersion: "v4" }),
       "GET /api/me": response({ role: "client", clientId: "client-1" }),
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": response({ consultations: [], total: 0 }),
       "GET /api/consultations?clientId=client-1&q=%E5%B9%B4%E9%87%91&limit=50&offset=0": response({ consultations: [], total: 0 }),
@@ -241,7 +241,7 @@ describe("screen behavior contracts", () => {
     const fetchMock = router({
       "GET /api/me": response({ role: "client", clientId: "client-1" }),
       "GET /api/employees?clientId=client-1&limit=50&offset=0": response({ employees: [], total: 0 }),
-      "GET /api/notice": response({ purpose: "利用目的", retention: "保存期間", noticeVersion: "v3" }),
+      "GET /api/notice": response({ purpose: "利用目的", retention: "保存期間", noticeVersion: "v4" }),
       "POST /api/employee-events": () => {
         employeePostCount += 1;
         return employeePostCount === 1 ? response({ error: "consent_required" }, 403) : response({}, 201);
@@ -284,13 +284,14 @@ describe("screen behavior contracts", () => {
   it("submits a consented portal consultation and sends a review request", async () => {
     window.history.pushState({}, "", "/portal/consultations");
     const fetchMock = router({
-      "GET /api/notice": response({ purpose: "相談対応", retention: "必要な期間", scope: "相談", noticeVersion: "v3" }),
+      "GET /api/notice": response({ purpose: "相談対応", retention: "必要な期間", scope: "相談", noticeVersion: "v4" }),
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": response({
         consultations: [{ id: "consultation-1", subject: "相談件名", body: "相談本文", status: "needs_review" }],
         total: 1,
       }),
       "GET /api/me": response({ role: "client", clientId: "client-1" }),
-      "GET /api/consents?clientId=client-1": response({ noticeVersion: "v3" }),
+      "GET /api/consents?clientId=client-1": response({ noticeVersion: "v4" }),
+      "POST /api/consents": response({ clientId: "client-1", noticeVersion: "v4" }, 201),
       "POST /api/consultations": response({ status: "needs_review" }, 201),
       "POST /api/consultations/consultation-1/review-request?clientId=client-1": response({}, 200),
     });
