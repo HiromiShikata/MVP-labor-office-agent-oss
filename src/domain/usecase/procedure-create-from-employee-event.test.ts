@@ -63,8 +63,8 @@ describe("procedureCreateFromEmployeeEvent", () => {
       expect(repository.createProcedure).toHaveBeenCalledTimes(1);
       expect(repository.createDraft).toHaveBeenCalledTimes(1);
       expect(repository.createDeadline).toHaveBeenCalledTimes(1);
-      const draftPayload = JSON.parse(vi.mocked(repository.createDraft).mock.calls[0][0].payload);
-      expect(draftPayload.validation.errors).toEqual(missing);
+      const validation = JSON.parse(vi.mocked(repository.createDraft).mock.calls[0][0].validationJson);
+      expect(validation.errors).toEqual(missing);
     });
 
     it.each([
@@ -91,10 +91,11 @@ describe("procedureCreateFromEmployeeEvent", () => {
           applicableInsurance: "健康保険・厚生年金保険",
           leaveDate,
           lossDate,
-          validation: { errors: [] },
         }),
         schemaVersion: "shaho-loss-v1",
       });
+      const validation = JSON.parse(vi.mocked(repository.createDraft).mock.calls[0][0].validationJson);
+      expect(validation.errors).toEqual([]);
     });
   });
 
