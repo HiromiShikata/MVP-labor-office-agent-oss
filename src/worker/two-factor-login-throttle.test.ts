@@ -45,14 +45,7 @@ describe("two-factor routes and login throttling", () => {
     await expect(response.text()).resolves.toBe(JSON.stringify({ error: "not_found" }));
   });
 
-  it.each([
-    "TWO_FACTOR_SECRET_KEY",
-    "TWO_FACTOR_ISSUER",
-    "LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES",
-    "LOGIN_THROTTLE_IP_MAX_FAILURES",
-    "LOGIN_THROTTLE_WINDOW_SECONDS",
-    "LOGIN_THROTTLE_LOCK_SECONDS",
-  ] as const)(
+  it.each(["LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES", "LOGIN_THROTTLE_IP_MAX_FAILURES", "LOGIN_THROTTLE_WINDOW_SECONDS", "LOGIN_THROTTLE_LOCK_SECONDS"] as const)(
     "rejects an enabled request with setting_missing when %s is absent",
     async (missingSetting) => {
       const settings = {
@@ -74,8 +67,6 @@ describe("two-factor routes and login throttling", () => {
   );
 
   it.each([
-    ["TWO_FACTOR_SECRET_KEY", "not-base64-32-bytes"],
-    ["TWO_FACTOR_ISSUER", ""],
     ["LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES", "0"],
     ["LOGIN_THROTTLE_IP_MAX_FAILURES", "-1"],
     ["LOGIN_THROTTLE_WINDOW_SECONDS", "nope"],

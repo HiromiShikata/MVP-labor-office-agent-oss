@@ -22,6 +22,11 @@ describe("findMissingRequiredSecrets", () => {
           STRIPE_WEBHOOK_SECRET: "",
           SES_ACCESS_KEY_ID: "configured",
           SES_SECRET_ACCESS_KEY: undefined,
+          TWO_FACTOR_SECRET_KEY: "configured",
+          LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "configured",
+          LOGIN_THROTTLE_IP_MAX_FAILURES: "configured",
+          LOGIN_THROTTLE_WINDOW_SECONDS: "configured",
+          LOGIN_THROTTLE_LOCK_SECONDS: "configured",
         },
       }),
     ).toEqual(["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "SES_SECRET_ACCESS_KEY"]);

@@ -89,7 +89,15 @@ const loginCookie = async (database: SqliteDatabase) => {
   const response = await app.request(
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "user@example.test", password: "password" }) },
-    { DB: d1From(database), TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: d1From(database),
+      TENANT_AUTH_ENABLED: "true",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";

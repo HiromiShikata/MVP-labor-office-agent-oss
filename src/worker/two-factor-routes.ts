@@ -66,15 +66,16 @@ const readPositiveInteger = (env: TwoFactorEnv, name: TwoFactorSettingName): num
   if (!Number.isInteger(value) || value <= 0) throw new TwoFactorSettingError("setting_invalid", name);
   return value;
 };
+const readLoginThrottlePolicy = (env: TwoFactorEnv): LoginThrottlePolicy => ({
+  accountMaxFailures: readPositiveInteger(env, "LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES"),
+  ipMaxFailures: readPositiveInteger(env, "LOGIN_THROTTLE_IP_MAX_FAILURES"),
+  windowSeconds: readPositiveInteger(env, "LOGIN_THROTTLE_WINDOW_SECONDS"),
+  lockSeconds: readPositiveInteger(env, "LOGIN_THROTTLE_LOCK_SECONDS"),
+});
 const readSettings = async (env: TwoFactorEnv): Promise<TwoFactorSettings> => {
   const key = readSetting(env, "TWO_FACTOR_SECRET_KEY");
   const issuer = readSetting(env, "TWO_FACTOR_ISSUER");
-  const policy = {
-    accountMaxFailures: readPositiveInteger(env, "LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES"),
-    ipMaxFailures: readPositiveInteger(env, "LOGIN_THROTTLE_IP_MAX_FAILURES"),
-    windowSeconds: readPositiveInteger(env, "LOGIN_THROTTLE_WINDOW_SECONDS"),
-    lockSeconds: readPositiveInteger(env, "LOGIN_THROTTLE_LOCK_SECONDS"),
-  };
+  const policy = readLoginThrottlePolicy(env);
   try {
     return { issuer, policy, secretBox: await WebCryptoSecretBox.fromBase64Key(key) };
   } catch (error) {
@@ -82,15 +83,17 @@ const readSettings = async (env: TwoFactorEnv): Promise<TwoFactorSettings> => {
     throw new TwoFactorSettingError("setting_invalid", "TWO_FACTOR_SECRET_KEY");
   }
 };
-const settingsOrErrorResponse = async (env: TwoFactorEnv): Promise<TwoFactorSettings | Response> => {
+const orErrorResponse = async <T>(read: () => T | Promise<T>): Promise<T | Response> => {
   try {
-    return await readSettings(env);
+    return await read();
   } catch (error) {
     if (!(error instanceof TwoFactorSettingError)) throw error;
     console.error(error.message);
     return jsonResponse({ error: error.code, setting: error.setting }, 500);
   }
 };
+const settingsOrErrorResponse = (env: TwoFactorEnv) => orErrorResponse(() => readSettings(env));
+const loginThrottlePolicyOrErrorResponse = (env: TwoFactorEnv) => orErrorResponse(() => readLoginThrottlePolicy(env));
 
 const readJsonObject = async (request: Request): Promise<Record<string, unknown>> => {
   try {
@@ -140,7 +143,9 @@ const failureResponse = (
 
 const authenticatedResponse = async (db: D1Database, user: User, token: string) => {
   const kind =
-    user.role === null && resolveClientCompanyUserScope(await new D1OrganizationRepository(db).listMembershipsForUser(user.id)).kind === "client"
+    user.role !== "Owner" &&
+    user.role !== "SuperAdmin" &&
+    resolveClientCompanyUserScope(await new D1OrganizationRepository(db).listMembershipsForUser(user.id)).kind === "client"
       ? "client"
       : "office";
   return jsonResponse({ user: { id: user.id, tenantId: user.tenantId, email: user.email, role: user.role, kind } }, 200, {
@@ -151,24 +156,20 @@ const authenticatedResponse = async (db: D1Database, user: User, token: string) 
 export const twoFactorLogin = async (context: { env: TwoFactorEnv; req: { raw: Request } }) => {
   const input = await readJsonObject(context.req.raw);
   if (typeof input.email !== "string" || typeof input.password !== "string") return errorResponse("invalid_request", 400);
-  const settings = await settingsOrErrorResponse(context.env);
-  if (settings instanceof Response) return settings;
+  const policy = await loginThrottlePolicyOrErrorResponse(context.env);
+  if (policy instanceof Response) return policy;
   const sessionTokenCodec = new WebCryptoUserSessionTokenCodec();
   const userTwoFactorRepository = new D1UserTwoFactorRepository(context.env.DB);
   const challengeRepository = new D1TwoFactorLoginChallengeRepository(context.env.DB);
-  const result = await userLoginWithThrottle(
-    { email: input.email, password: input.password, clientIp: clientIp(context.req.raw), timestamp: now() },
-    settings.policy,
-    {
-      ...throttlePorts(context.env),
-      userRepository: new D1UserRepository(context.env.DB),
-      sessionRepository: new D1UserSessionRepository(context.env.DB),
-      passwordHasher: new WebCryptoPasswordHasher(),
-      sessionTokenCodec,
-      issueTwoFactorLoginChallenge: (user, timestamp) =>
-        twoFactorLoginChallengeIssue({ userId: user.id, timestamp }, { userTwoFactorRepository, challengeRepository, tokenCodec: sessionTokenCodec }),
-    },
-  );
+  const result = await userLoginWithThrottle({ email: input.email, password: input.password, clientIp: clientIp(context.req.raw), timestamp: now() }, policy, {
+    ...throttlePorts(context.env),
+    userRepository: new D1UserRepository(context.env.DB),
+    sessionRepository: new D1UserSessionRepository(context.env.DB),
+    passwordHasher: new WebCryptoPasswordHasher(),
+    sessionTokenCodec,
+    issueTwoFactorLoginChallenge: (user, timestamp) =>
+      twoFactorLoginChallengeIssue({ userId: user.id, timestamp }, { userTwoFactorRepository, challengeRepository, tokenCodec: sessionTokenCodec }),
+  });
   switch (result.outcome) {
     case "authenticated":
       return authenticatedResponse(context.env.DB, result.user, result.token);

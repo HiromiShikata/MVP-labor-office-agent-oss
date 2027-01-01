@@ -308,6 +308,16 @@ describe("two-factor failure, expiry and throttle contracts", () => {
     expect(await wrongPassword.arrayBuffer()).toEqual(await unknownEmail.arrayBuffer());
   });
 
+  it("logs in a user without two-factor when the two-factor settings are unusable", async () => {
+    const harness = await makeHarness();
+    const response = await harness.call("/api/auth/login", {
+      body: { email: ownerEmail, password: "password" },
+      env: { TWO_FACTOR_SECRET_KEY: "", TWO_FACTOR_ISSUER: "" },
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ user: { email: ownerEmail } });
+  });
+
   it.each([
     ["TWO_FACTOR_SECRET_KEY", undefined],
     ["TWO_FACTOR_ISSUER", undefined],
