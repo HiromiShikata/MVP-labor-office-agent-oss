@@ -7,6 +7,7 @@ const notice = {
   answerReview: "回答案は AI が作り、社会保険労務士が内容を確かめてから返信します。",
   processing: "入力した内容は Cloudflare Workers AI で処理され、AI の学習には使われません。",
   retention: "利用目的に必要な期間保存し、不要となったデータは削除します。",
+  consent: "個人データを入力して送信する前に、内容を確認し同意してください。",
   noticeVersion: "v4",
 };
 
@@ -14,7 +15,7 @@ describe("PortalConsultationForm consent notice", () => {
   it("shows each part of the notice once and no development wording", () => {
     const { container } = render(<PortalConsultationForm onSubmit={() => undefined} onConsentError={() => undefined} notice={notice} />);
     const text = container.textContent ?? "";
-    for (const sentence of [notice.purpose, notice.answerReview, notice.processing, notice.retention]) {
+    for (const sentence of [notice.purpose, notice.answerReview, notice.processing, notice.retention, notice.consent]) {
       expect(text.split(sentence).length - 1).toBe(1);
     }
     expect(text).not.toContain("この試作");
