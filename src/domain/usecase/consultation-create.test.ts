@@ -139,6 +139,33 @@ describe("consultationCreate", () => {
     expect(taskPorts.repository.createAnswer).toHaveBeenCalled();
   });
 
+  it("stores the answer body with the citation numbers shown under the evidence list instead of the internal evidence ids", async () => {
+    const taskPorts = ports();
+    taskPorts.evidence.search.mockResolvedValue([
+      { id: "322AC0000000049-34-1", title: "労働基準法", locator: "第34条", sourceUrl: "url-34-1", body: "本文1" },
+      { id: "322AC0000000049-34-3", title: "労働基準法", locator: "第34条", sourceUrl: "url-34-3", body: "本文3" },
+    ]);
+    taskPorts.generator.generate.mockResolvedValue({
+      ...answer,
+      body: "休憩は45分以上と定められています（証拠：322AC0000000049-34-1）。休憩の取り方も定められています（証拠: 322AC0000000049-34-3）。",
+      citedEvidenceIds: ["322AC0000000049-34-1", "322AC0000000049-34-3"],
+    });
+    const result = await consultationCreate(input, taskPorts);
+    const expectedBody = "休憩は45分以上と定められています[1]。休憩の取り方も定められています[2]。";
+    expect(result).toMatchObject({
+      outcome: "created",
+      answer: { body: expectedBody, evidenceIds: ["322AC0000000049-34-1", "322AC0000000049-34-3"] },
+      citations: [
+        { evidenceId: "322AC0000000049-34-1", locator: "第34条", sourceUrl: "url-34-1" },
+        { evidenceId: "322AC0000000049-34-3", locator: "第34条", sourceUrl: "url-34-3" },
+      ],
+    });
+    expect(taskPorts.repository.createAnswer).toHaveBeenCalledWith(expect.objectContaining({ body: expectedBody }));
+    expect(taskPorts.repository.createAgentRun).toHaveBeenCalledWith(
+      expect.objectContaining({ evidenceIds: ["322AC0000000049-34-1", "322AC0000000049-34-3"] }),
+    );
+  });
+
   it("records the generation usage in Neurons and leaves only the actual amount in the day's total", async () => {
     const { state, budget } = memoryBudget();
     await consultationCreate(input, ports({ budget }));

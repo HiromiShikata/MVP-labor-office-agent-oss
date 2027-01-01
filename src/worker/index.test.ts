@@ -800,9 +800,10 @@ describe("worker consultation safety", () => {
         BASIC_AUTH_PASSWORD: "secret",
       },
     );
-    const afterData = (await afterApproval.json()) as { consultation: { status: string; answer?: string } };
+    const afterData = (await afterApproval.json()) as { consultation: { status: string; answer?: { body: string; citations: unknown[] } } };
     expect(afterData.consultation.status).toBe("replied");
-    expect(afterData.consultation.answer).toBe("edited before approval");
+    expect(afterData.consultation.answer).toMatchObject({ body: "edited before approval" });
+    expect(afterData.consultation.answer).toHaveProperty("citations");
   });
 });
 
