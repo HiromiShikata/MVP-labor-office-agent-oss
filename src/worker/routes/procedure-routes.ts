@@ -93,6 +93,7 @@ export const registerProcedureRoutes = (app: WorkerApp) => {
     if (result.outcome === "employee_already_left") return jsonError("employee_already_left", 409);
     if (result.outcome === "invalid_hired_on") return jsonError("invalid_hired_on", 400);
     if (result.outcome === "unsupported_monthly_remuneration") return jsonError("unsupported_monthly_remuneration", 400);
+    if (result.outcome === "unsupported_prefecture") return jsonError("unsupported_prefecture", 400);
     return c.json(result);
   });
   app.get("/api/procedures", async (c) => {

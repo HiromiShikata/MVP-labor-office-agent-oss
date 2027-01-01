@@ -1,5 +1,5 @@
 import { CURRENT_NOTICE_VERSION } from "../consent/notice-version";
-import { calculateEmployeePremium } from "../premium/calculate-employee-premium";
+import { calculateEmployeePremium, UnsupportedPrefectureError } from "../premium/calculate-employee-premium";
 import { calculateSocialInsuranceAcquisitionDeadline } from "../procedure/acquisition-deadline";
 import { ageAtDate } from "../procedure/age-at-date";
 import { listMissingRequiredFields } from "../procedure/missing-required-fields";
@@ -15,7 +15,7 @@ export type ProcedureCreateFromEmployeeEventResult =
       missingFields: string[];
       questions?: Array<{ fieldKey: string; label: string; text: string }>;
     }
-  | { outcome: "invalid_hired_on" | "unsupported_monthly_remuneration"; missingFields: string[] }
+  | { outcome: "invalid_hired_on" | "unsupported_monthly_remuneration" | "unsupported_prefecture"; missingFields: string[] }
   | { outcome: "collecting_info"; procedureCaseId: string; missingFields: string[]; questions: Array<{ fieldKey: string; label: string; text: string }> }
   | { outcome: "consent_required" | "invalid_procedure_case" }
   | { outcome: "employee_not_found" | "employee_already_left" };
@@ -189,8 +189,8 @@ export async function procedureCreateFromEmployeeEvent(
       ageYears: procedureEmployee.ageYears as number,
       fiscalYearMonth: (employee.hiredOn as string).slice(0, 7),
     });
-  } catch {
-    return { outcome: "unsupported_monthly_remuneration", missingFields: [] };
+  } catch (error) {
+    return { outcome: error instanceof UnsupportedPrefectureError ? "unsupported_prefecture" : "unsupported_monthly_remuneration", missingFields: [] };
   }
   const draftId = ports.createId();
   if (existing) {

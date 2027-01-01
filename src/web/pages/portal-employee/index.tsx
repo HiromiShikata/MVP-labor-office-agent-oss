@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { isCalendarDate } from "../../../domain/procedure/is-calendar-date";
-import { fetchJson } from "../../api/api-client";
 import { Button } from "../../components/ui/button";
 import { PortalConsentFieldView } from "../portal-consent/adapter/presentation/PortalConsentFieldView";
 import { isConsentRequired, usePortalConsent } from "../portal-consent/adapter/repository/usePortalConsent";
@@ -8,6 +7,18 @@ import { StateMessage } from "../shared";
 import { PortalEmployeeForm, PortalEmployeeRetirementForm, PortalEmployeeView } from "./adapter/presentation/PortalEmployeeView";
 import { usePortalEmployees } from "./adapter/repository/usePortalEmployees";
 import type { PortalEmployeeRegistration, PortalEmployeeRetirement } from "./domain/types";
+
+type EmployeeEventError = Error & { code?: string; prefecture?: string };
+
+async function postEmployeeEvent(path: string, init: RequestInit) {
+  const response = await globalThis.fetch(path, init);
+  if (response.ok) return;
+  const body = (await response.json()) as { error?: string; prefecture?: string };
+  const error = new Error(`Request failed: ${response.status}`) as EmployeeEventError;
+  error.code = body.error;
+  error.prefecture = body.prefecture;
+  throw error;
+}
 
 export function PortalEmployeePage() {
   const [offset, setOffset] = useState(0);
@@ -30,7 +41,7 @@ export function PortalEmployeePage() {
       const clientId = result.clientId;
       if (!clientId) throw new Error("Client identity is unavailable");
       if (consent.notice) await consent.recordConsent(clientId);
-      await fetchJson("/api/employee-events", {
+      await postEmployeeEvent("/api/employee-events", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ clientId, ...event }),
@@ -40,6 +51,10 @@ export function PortalEmployeePage() {
       setNotice(successMessage);
       setRefresh((value) => value + 1);
     } catch (submissionError) {
+      if ((submissionError as EmployeeEventError).code === "unsupported_prefecture")
+        return setErrorMessage(
+          `顧問先の都道府県（${(submissionError as EmployeeEventError).prefecture}）の健康保険料率が登録されていないため、保険料を計算できません`,
+        );
       if (!isConsentRequired(submissionError)) return setErrorMessage(failureMessage);
       await consent.requestConsent();
       setErrorMessage("利用目的を確認してから送信してください");
