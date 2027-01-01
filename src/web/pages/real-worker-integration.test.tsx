@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import app from "../../worker/index";
 import { request, seed, snapshot } from "../../worker/role-permission-matrix.helpers";
 import { AppShell } from "../layout/AppShell";
@@ -15,8 +15,13 @@ import { PortalEmployeePage } from "./portal-employee";
 import { PortalProcedurePage } from "./portal-procedure";
 import { ProcedureListPage } from "./procedure-list";
 
+beforeEach(() => {
+  vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+});
+
 afterEach(() => {
   cleanup();
+  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 
@@ -253,6 +258,7 @@ const workerFetch = (db: unknown, cookie: string) => {
     return app.request(String(input), { ...init, headers }, {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
+      WEB_SCREENS_ENABLED: "true",
       SSO_SECRET_KEY: btoa("0123456789abcdef".repeat(2)),
     } as never);
   });
