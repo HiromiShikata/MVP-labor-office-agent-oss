@@ -286,6 +286,24 @@ describe("GET /api/users by organization-manage", () => {
   });
 });
 
+describe("GET /api/users by a viewable-organizations role-manage holder", () => {
+  it("lists only the users of the viewable organizations, so the holder can pick an assignee", async () => {
+    const { call } = await seed([viewable("role-manage")]);
+    const response = await call("staff-a", "GET", "/api/users");
+    expect(response.status).toBe(200);
+    const ids = ((await response.json()) as { users: Array<{ id: string }> }).users.map((user) => user.id);
+    expect(ids.sort()).toEqual(["inside", "staff-a"]);
+  });
+
+  it("cannot create a user, because creating a user needs user-manage at tenant scope", async () => {
+    const { call, count } = await seed([viewable("role-manage")]);
+    const before = count("SELECT COUNT(*) AS count FROM users WHERE tenant_id='tenant-a'");
+    const response = await call("staff-a", "POST", "/api/users", { email: "new-user@example.com", name: "New", role: null, organizationIds: [] });
+    expect(response.status).toBe(403);
+    expect(count("SELECT COUNT(*) AS count FROM users WHERE tenant_id='tenant-a'")).toBe(before);
+  });
+});
+
 describe("GET /api/me operations", () => {
   it.each([
     ["SuperAdmin", "admin", [], []],
