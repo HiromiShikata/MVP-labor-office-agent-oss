@@ -38,8 +38,6 @@ const makeD1 = (database: Sqlite) => ({
   },
 });
 
-// Actors whose role grants or scopes the flag-off walk needs. Each holder is an office user
-// of tenant-a with no role other than the one named, so the grant under test is the only one.
 type Actor =
   | "owner-a"
   | "admin"
@@ -60,9 +58,6 @@ const holders: Array<{ actor: Actor; roleId: string }> = [
   { actor: "holder-user-manage", roleId: "role-user-manage" },
 ];
 
-// Seeds one tenant with an Owner, a SuperAdmin, a client-company user bound to client-a,
-// the role holders above, and two consultations with an answer (one unwritten, one human-edited).
-// The app env carries WEB_SCREENS_ENABLED only when the flag argument is given.
 const scenario = (webScreensEnabled: string | undefined) => {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
   const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as { DatabaseSync: new (path: string) => Sqlite };
@@ -137,7 +132,6 @@ const scenario = (webScreensEnabled: string | undefined) => {
   run("INSERT INTO organization_memberships(user_id,organization_id) VALUES (?,?)", "client-user", "org-client-a");
   run("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)", "client-a", "v3", "owner-a", now);
 
-  // Role holders: each role carries exactly the operation or scope its holder is named for.
   const roleOperations: Record<string, [string, string]> = {
     "role-role-viewable": ["role-manage", "viewable-organizations"],
     "role-role-tenant": ["role-manage", "tenant"],
@@ -152,7 +146,6 @@ const scenario = (webScreensEnabled: string | undefined) => {
     if (roleId === "role-user-and-role") run("INSERT INTO role_scopes(role_id,scope) VALUES (?,?)", roleId, "user-and-role");
     run("INSERT INTO user_roles(user_id,role_id) VALUES (?,?)", actor, roleId);
   }
-  // The viewable-organizations client-register holder is granted view of the client-a organization.
   run("INSERT INTO organization_view_grants(user_id,organization_id) VALUES (?,?)", "holder-client-register-viewable", "org-client-a");
 
   for (const [consultationId, answerId, disposition, body] of [
@@ -214,11 +207,6 @@ const scenario = (webScreensEnabled: string | undefined) => {
   return { call, database };
 };
 
-// Each row is a response that the flag-off app must give as main gives it. Main reads were
-// taken from origin/main: GET /api/users gates on user-manage (viewable-organizations) and
-// its list is tenant-wide only for Owner, user-and-role, or a tenant-wide user-manage grant;
-// GET /api/clients lists the caller's assigned clients only; GET /api/consultations/:id has no
-// answerHumanWritten key; GET /api/organizations/:id answers an unknown id with its own 404 JSON.
 const usersListRows = [
   {
     case: "a role-manage holder at viewable-organizations scope is refused",

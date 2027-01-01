@@ -19,7 +19,7 @@ describe("role operation permission matrix", { timeout: 120000 }, () => {
       .filter((route) => route.path !== "/*" && route.method !== "ALL")
       .map((route) => `${route.method} ${route.path}`);
     expect(new Set(matrixRows.map((row) => row.route).concat([...matrixPublicRoutes] as `${string} ${string}`[]))).toEqual(new Set(actual));
-    expect(matrixRows).toHaveLength(61);
+    expect(matrixRows).toHaveLength(64);
     expect(matrixPrincipals).toHaveLength(30);
   });
 

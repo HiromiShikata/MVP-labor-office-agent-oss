@@ -41,9 +41,6 @@ const makeD1 = (database: Sqlite) => ({
 
 type Actor = "owner-a" | "admin" | "client-user";
 
-// Seeds one tenant with an Owner, a SuperAdmin, a client-company user bound to client-a
-// (with a current consent and an unwritten answer), and the app env with WEB_SCREENS_ENABLED
-// set only when the flag argument is given.
 const scenario = (webScreensEnabled: string | undefined) => {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
   const { DatabaseSync } = createRequire(import.meta.url)("node:sqlite") as { DatabaseSync: new (path: string) => Sqlite };
@@ -161,8 +158,6 @@ const scenario = (webScreensEnabled: string | undefined) => {
   return { call };
 };
 
-// Routes that do not exist on main. On main the app's notFound handler answers every
-// unknown /api/ path with this status and text, so the flag-off response must match it.
 const absentOnMainRoutes = [
   {
     name: "PUT /api/tenants/:id/owner",
