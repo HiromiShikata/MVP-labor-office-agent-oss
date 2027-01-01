@@ -135,9 +135,11 @@ function recordedGemmaChatCompletion(content: string | null, usage: { prompt_tok
 
 describe("WorkersAiArticleProposer with a Workers AI chat completion", () => {
   it("resolves the articles from the chat completion text and keeps thinking off", async () => {
-    const run = vi.fn().mockResolvedValue(
-      recordedGemmaChatCompletion('{"articles":[{"lawTitle":"労働基準法","locator":"第37条"}]}', { prompt_tokens: 42, completion_tokens: 46 }),
-    );
+    const run = vi
+      .fn()
+      .mockResolvedValue(
+        recordedGemmaChatCompletion('{"articles":[{"lawTitle":"労働基準法","locator":"第37条"}]}', { prompt_tokens: 42, completion_tokens: 46 }),
+      );
     const proposal = await new WorkersAiArticleProposer(new WorkersAiBindingArticleGenerator({ run })).propose(input);
     expect(proposal).toEqual({
       articles,

@@ -79,9 +79,7 @@ describe("WorkersAiConsultationAnswerGenerator", () => {
     { name: "a whitespace-only answer body", content: answerJson(" \n\t ") },
   ])("treats $name as a model failure that keeps the token counts", async ({ content }) => {
     const run = vi.fn().mockResolvedValue(recordedGemmaChatCompletion(content, { prompt_tokens: 42, completion_tokens: 1000, neurons: 30 }));
-    const error = await new WorkersAiConsultationAnswerGenerator({ run })
-      .generate(input)
-      .catch((caught: unknown) => caught);
+    const error = await new WorkersAiConsultationAnswerGenerator({ run }).generate(input).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(ModelCallFailure);
     expect(error).toMatchObject({ inputTokens: 42, outputTokens: 1000, modelResponded: true });
   });
