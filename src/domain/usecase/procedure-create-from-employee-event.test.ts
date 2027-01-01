@@ -51,6 +51,22 @@ describe("procedureCreateFromEmployeeEvent", () => {
 
   describe("leave", () => {
     it.each([
+      { employee: { applicableInsurance: "健康保険・厚生年金保険" }, missing: "displayName" },
+      { employee: { displayName: "  ", applicableInsurance: "健康保険・厚生年金保険" }, missing: "displayName" },
+      { employee: { displayName: "山田太郎" }, missing: "applicableInsurance" },
+      { employee: { displayName: "山田太郎", applicableInsurance: "" }, missing: "applicableInsurance" },
+    ])("refuses a resignation without $missing and writes nothing", async ({ employee, missing }) => {
+      const repository = fakeRepository();
+      const result = await procedureCreateFromEmployeeEvent({ clientId: "client-1", kind: "leave", leaveDate: "2026-09-30", employee }, ports(repository));
+      expect(result).toEqual({ outcome: "missing_required_fields", missingFields: [missing] });
+      expect(repository.createProcedure).not.toHaveBeenCalled();
+      expect(repository.createDraft).not.toHaveBeenCalled();
+      expect(repository.createDeadline).not.toHaveBeenCalled();
+      expect(repository.createEmployee).not.toHaveBeenCalled();
+      expect(repository.markEmployeeLeft).not.toHaveBeenCalled();
+    });
+
+    it.each([
       { leaveDate: "2026-09-30", lossDate: "2026-10-01", deadlineOn: "2026-10-06" },
       { leaveDate: "2026-12-31", lossDate: "2027-01-01", deadlineOn: "2027-01-06" },
     ])("saves the loss draft and a deadline for resignation on $leaveDate", async ({ leaveDate, lossDate, deadlineOn }) => {
