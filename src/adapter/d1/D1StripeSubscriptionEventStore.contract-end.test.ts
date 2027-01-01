@@ -41,7 +41,9 @@ describe("D1StripeSubscriptionEventStore contract end", () => {
   it("writes a contract end in the same batch as the subscription", async () => {
     const database = createMigratedSqliteDatabase();
 
-    await new D1StripeSubscriptionEventStore(sqliteAsD1(database), () => "audit-1").commit(commit("2026-12-29T00:00:00.000Z"));
+    await new D1StripeSubscriptionEventStore(sqliteAsD1(database), () => "audit-1").commit(
+      commit({ tenantId: "tenant-a", endedAt: "2026-12-29T00:00:00.000Z" }),
+    );
 
     expect(contractEndedAt(database)).toBe("2026-12-29T00:00:00.000Z");
     expect(database.prepare("SELECT COUNT(*) AS n FROM tenant_subscriptions WHERE tenant_id='tenant-a'").get()).toEqual({ n: 1 });
@@ -74,7 +76,9 @@ describe("D1StripeSubscriptionEventStore contract end", () => {
       },
     } as unknown as D1Database;
 
-    await expect(new D1StripeSubscriptionEventStore(failingDatabase, () => "audit-1").commit(commit("2026-12-29T00:00:00.000Z"))).rejects.toThrow("batch failed");
+    await expect(
+      new D1StripeSubscriptionEventStore(failingDatabase, () => "audit-1").commit(commit({ tenantId: "tenant-a", endedAt: "2026-12-29T00:00:00.000Z" })),
+    ).rejects.toThrow("batch failed");
     expect(contractEndedAt(database)).toBe("2026-12-28T00:00:00.000Z");
   });
 });
