@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { fetchJson } from "../../api/api-client";
 import { can, useSession } from "../../session/permissions";
 import { portalProcedureStatus } from "../portal-status/portal-status-labels";
 import { procedureKindLabel } from "../procedure-detail/domain/procedure-kind-label";
@@ -29,12 +28,14 @@ export function ProcedureListPage() {
     try {
       const responses = await Promise.all(
         [...groups].map(async ([clientId, procedureCaseIds]) => {
-          const response = await fetchJson<{ results?: Array<{ procedureCaseId: string; error?: string }> }>("/api/procedures/bulk-approve", {
+          const response = await globalThis.fetch("/api/procedures/bulk-approve", {
             method: "POST",
             headers: { "content-type": "application/json", "X-Client-Id": clientId },
             body: JSON.stringify({ procedureCaseIds }),
           });
-          return response.results ?? [];
+          const body = (await response.json().catch(() => null)) as { results?: Array<{ procedureCaseId: string; error?: string }> } | null;
+          if (!response.ok && !body?.results) throw new Error(`Request failed: ${response.status}`);
+          return body?.results ?? [];
         }),
       );
       const failedIds = responses

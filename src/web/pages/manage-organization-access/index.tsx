@@ -12,6 +12,22 @@ import {
   withViewableOrganization,
 } from "./domain/organizationAccess";
 
+const grantedOrganizationIds = (organizations: readonly OrganizationRecord[], grant: "viewerUserIds" | "memberUserIds", userId: string) =>
+  organizations.filter((organization) => organization[grant].includes(userId)).map((organization) => organization.id);
+
+const setUserGrant = (
+  organizations: readonly OrganizationRecord[],
+  grant: "viewerUserIds" | "memberUserIds",
+  userId: string,
+  grantedIds: readonly string[],
+  scopeIds: readonly string[],
+): OrganizationRecord[] =>
+  organizations.map((organization): OrganizationRecord => {
+    if (!scopeIds.includes(organization.id)) return organization;
+    const userIds = grantedIds.includes(organization.id) ? [...new Set([...organization[grant], userId])] : organization[grant].filter((id) => id !== userId);
+    return { ...organization, [grant]: userIds };
+  });
+
 export function ManageOrganizationAccessPage() {
   const { users, organizations, loading, failed, setOrganizations } = useOrganizationAccess();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(() => selectedUserIdFromSearch(window.location.search));
@@ -35,28 +51,19 @@ export function ManageOrganizationAccessPage() {
   const memberIds = selectedUserId ? organizations.filter((item) => item.memberUserIds.includes(selectedUserId)).map((item) => item.id) : [];
   const save = async (grant: "viewerUserIds" | "memberUserIds", nextIds: string[]) => {
     if (selectedUserId === null) return;
-    organizationsReference.current = organizationsReference.current.map((organization): OrganizationRecord => {
-      const userIds = nextIds.includes(organization.id)
-        ? [...new Set([...organization[grant], selectedUserId])]
-        : organization[grant].filter((id) => id !== selectedUserId);
-      return { ...organization, [grant]: userIds };
-    });
+    const previousIds = grantedOrganizationIds(organizationsReference.current, grant, selectedUserId);
+    const changedIds = [...new Set([...previousIds, ...nextIds])].filter((id) => !previousIds.includes(id) || !nextIds.includes(id));
+    organizationsReference.current = setUserGrant(organizationsReference.current, grant, selectedUserId, nextIds, changedIds);
     try {
       if (grant === "viewerUserIds") await replaceViewableOrganizations(selectedUserId, nextIds);
       else await replaceMemberOrganizations(selectedUserId, nextIds);
     } catch (failure) {
+      organizationsReference.current = setUserGrant(organizationsReference.current, grant, selectedUserId, previousIds, changedIds);
       setSaveError(apiErrorMessage(failure, grant === "viewerUserIds" ? "閲覧できる組織を保存できません" : "所属組織を保存できません"));
       return;
     }
     setSaveError(null);
-    const updatedOrganizations = organizationsReference.current.map((organization): OrganizationRecord => {
-      const userIds = nextIds.includes(organization.id)
-        ? [...new Set([...organization[grant], selectedUserId])]
-        : organization[grant].filter((id) => id !== selectedUserId);
-      return { ...organization, [grant]: userIds };
-    });
-    organizationsReference.current = updatedOrganizations;
-    setOrganizations(updatedOrganizations);
+    setOrganizations(organizationsReference.current);
   };
   const currentViewableIds = () => (selectedUserId ? viewableOrganizationIds(selectedUserId, organizationsReference.current) : []);
   const currentMemberIds = () =>

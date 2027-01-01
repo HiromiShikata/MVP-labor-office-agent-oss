@@ -101,6 +101,35 @@ describe("PortalConsultationPage", () => {
     expect(requests.indexOf("POST /api/consents")).toBeLessThan(requests.indexOf("POST /api/consultations"));
   });
 
+  it("keeps the send button disabled and the typed input while the notice is still loading", async () => {
+    let resolveNotice: ((response: Response) => void) | undefined;
+    const fetchMock = installFetchRouter({
+      "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
+      "GET /api/notice": () =>
+        new Promise<Response>((resolve) => {
+          resolveNotice = resolve;
+        }),
+      "GET /api/consents?clientId=client-1": jsonResponse({ error: "consent_not_found" }, 404),
+      "POST /api/consents": jsonResponse({ consent: { id: "consent-1" } }, 201),
+      "POST /api/consultations": jsonResponse({ consultationId: "new", status: "needs_review" }),
+    });
+    render(<PortalConsultationPage />);
+    const send = screen.getByRole("button", { name: "送信" }) as HTMLButtonElement;
+    await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url) === "/api/notice")).toBe(true));
+    fireEvent.change(screen.getByLabelText("件名"), { target: { value: "有給休暇" } });
+    fireEvent.change(screen.getByLabelText("質問"), { target: { value: "残日数を教えてください" } });
+    expect(send.disabled).toBe(true);
+    fireEvent.click(send);
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/consents", expect.objectContaining({ method: "POST" }));
+    expect(fetchMock).not.toHaveBeenCalledWith("/api/consultations", expect.objectContaining({ method: "POST" }));
+    await act(async () => {
+      resolveNotice?.(jsonResponse({ purpose: "利用目的", retention: "保存期間", scope: "対象", noticeVersion: "v3" }));
+    });
+    await waitFor(() => expect(send.disabled).toBe(false));
+    expect((screen.getByLabelText("件名") as HTMLInputElement).value).toBe("有給休暇");
+    expect((screen.getByLabelText("質問") as HTMLTextAreaElement).value).toBe("残日数を教えてください");
+  });
+
   it("shows a notice error and disables consultation submission", async () => {
     const fetchMock = installFetchRouter({
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
