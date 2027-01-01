@@ -88,6 +88,25 @@ describe("register terms version script", () => {
     expect(runner.calls[1].args).toContain("--local");
   });
 
+  it.each(["[施行日]", "[各サービスの外部送信先の一覧]", "[各サービスの動作環境]"])(
+    "D5 rejects an unfilled square-bracket placeholder %s and names it in the error",
+    (placeholder) => {
+      const runner = recordingRunner([1]);
+      const bodyFile = bodyFileWith(`本文 ${placeholder}`);
+
+      expect(() => registerTermsVersion(argsOf([`--body-file=${bodyFile}`]), runner.run)).toThrow(placeholder);
+      expect(runner.calls).toHaveLength(0);
+    },
+  );
+
+  it("D5 accepts a terms body without a square-bracket placeholder", () => {
+    const runner = recordingRunner([1]);
+    const bodyFile = bodyFileWith("施行日は2026年12月1日です。外部送信先と動作環境を記載しています。");
+
+    expect(() => registerTermsVersion(argsOf([`--body-file=${bodyFile}`]), runner.run)).not.toThrow();
+    expect(runner.calls).toHaveLength(1);
+  });
+
   it("C2 fails instead of reporting success when wrangler does not confirm the write", () => {
     const run = () => JSON.stringify([{ results: [], success: true }]);
     expect(() => registerTermsVersion(argsOf([`--body-file=${bodyFileWith("body")}`]), run)).toThrow(/could not confirm/);
