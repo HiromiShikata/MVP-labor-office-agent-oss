@@ -48,7 +48,8 @@ export class D1SubscriptionRepository implements SubscriptionRepository {
          VALUES(?,?,?,?,?,?,?,?)
          ON CONFLICT(tenant_id) DO UPDATE SET stripe_customer_id=excluded.stripe_customer_id,stripe_subscription_id=excluded.stripe_subscription_id,status=excluded.status,
          current_period_start=excluded.current_period_start,current_period_end=excluded.current_period_end,cancel_at_period_end=excluded.cancel_at_period_end,updated_at=excluded.updated_at
-         WHERE tenant_subscriptions.stripe_subscription_id=excluded.stripe_subscription_id OR tenant_subscriptions.status NOT IN ('active','past_due')`,
+         WHERE (tenant_subscriptions.stripe_subscription_id=excluded.stripe_subscription_id OR tenant_subscriptions.status NOT IN ('active','past_due'))
+           AND tenant_subscriptions.updated_at <= excluded.updated_at`,
       )
       .bind(
         subscription.tenantId,

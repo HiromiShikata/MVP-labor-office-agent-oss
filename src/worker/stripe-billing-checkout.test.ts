@@ -181,3 +181,37 @@ describe("Stripe Checkout start with TENANT_AUTH_ENABLED on", () => {
     expect(waits.length).toBeGreaterThan(0);
   });
 });
+
+describe("POST /api/billing/checkout-sessions while Stripe is slow", () => {
+  it("returns the URL of the first start to a second start when Stripe takes longer than the first short wait", async () => {
+    const attempts = checkoutAttemptsInMemory();
+    const stripe = stripeWithIdempotencyKeys();
+    const createSession = stripe.client.createCheckoutSession;
+    let polls = 0;
+    let finishFirst = (): void => {};
+    const firstFinishing = new Promise<void>((resolve) => {
+      finishFirst = resolve;
+    });
+    stripe.client.createCheckoutSession = async (input) => {
+      await firstFinishing;
+      return createSession(input);
+    };
+    const app = routesFor({
+      attempts,
+      stripe,
+      nowMs: { value: startAt },
+      waitMs: async () => {
+        polls += 1;
+        if (polls === 20) finishFirst();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      },
+    });
+    const firstResponse = post(app);
+    while (!attempts.rows.has("tenant-a")) await new Promise((resolve) => setTimeout(resolve, 0));
+    const second = await post(app);
+    const first = await firstResponse;
+    expect(second.status).toBe(200);
+    expect(await bodyUrl(second)).toBe(await bodyUrl(first));
+    expect(stripe.sessionsCreated()).toBe(1);
+  });
+});

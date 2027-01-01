@@ -95,11 +95,24 @@ async function applyClaimedEvent(input: StripeSubscriptionEventApplyInput): Prom
     });
     return "ignored";
   }
+  const snapshotReadAt = input.now();
   const snapshot = await input.stripeClient.retrieveSubscription(subscriptionId);
   const tenantId = snapshot.tenantId ?? stringOrNull(eventObject?.client_reference_id);
   if (tenantId === null) throw new Error(`Stripe subscription ${snapshot.id} carries no tenant id in metadata or client_reference_id`);
   const previous = await input.subscriptionRepository.findByTenantId(tenantId);
   const processedAt = input.now();
+  if (previous !== null && previous.updatedAt > snapshotReadAt) {
+    await input.eventStore.commit({
+      eventId: event.id,
+      eventType: event.type,
+      processedAt,
+      tenantId,
+      subscription: null,
+      audit: null,
+      pendingNotification: null,
+    });
+    return "ignored";
+  }
   const isSecondLiveContract =
     previous !== null &&
     previous.stripeSubscriptionId !== snapshot.id &&
@@ -147,7 +160,7 @@ async function applyClaimedEvent(input: StripeSubscriptionEventApplyInput): Prom
       currentPeriodStart: snapshot.currentPeriodStart,
       currentPeriodEnd: snapshot.currentPeriodEnd,
       cancelAtPeriodEnd: snapshot.cancelAtPeriodEnd,
-      updatedAt: processedAt,
+      updatedAt: snapshotReadAt,
     },
     audit: { tenantId, action: `stripe.subscription.${kind}`, targetPath: WEBHOOK_PATH, status: 200, occurredAt: processedAt },
   });

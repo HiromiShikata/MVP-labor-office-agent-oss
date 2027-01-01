@@ -31,3 +31,17 @@ describe("D1SubscriptionRepository", () => {
     database.close();
   }, 15_000);
 });
+
+describe("D1SubscriptionRepository snapshot order", () => {
+  it("keeps the snapshot read latest when an older snapshot is saved after it", async () => {
+    const database = createMigratedSqliteDatabase();
+    const repository = new D1SubscriptionRepository(sqliteAsD1(database));
+    const newer = { ...savedSubscription, status: "canceled" as const, updatedAt: "2026-12-29T00:00:00.000Z" };
+    const older = { ...savedSubscription, status: "active" as const, updatedAt: "2026-12-28T00:00:00.000Z" };
+    await repository.save(newer);
+    await repository.save(older);
+
+    await expect(repository.findByTenantId("tenant-a")).resolves.toEqual(newer);
+    database.close();
+  }, 15_000);
+});

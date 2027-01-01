@@ -53,7 +53,7 @@ export type StripeBillingDeps = {
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 const CHECKOUT_LEASE_SECONDS = 300;
 const CHECKOUT_REUSE_SECONDS = 23 * 60 * 60;
-const CHECKOUT_WAIT_STEPS = 5;
+const CHECKOUT_WAIT_STEPS = 50;
 const CHECKOUT_WAIT_STEP_MS = 200;
 const sleepMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const addSeconds = (iso: string, seconds: number) => new Date(Date.parse(iso) + seconds * 1000).toISOString();
