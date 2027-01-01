@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import app from "./index";
 
-const fetchNotice = async () => (await app.request("/api/notice", {}, {} as never)).json() as Promise<Record<string, string>>;
+const environment = { BASIC_AUTH_USERNAME: "office", BASIC_AUTH_PASSWORD: "secret" } as never;
+const fetchNotice = async () =>
+  (await app.request("/api/notice", { headers: { authorization: `Basic ${btoa("office:secret")}` } }, environment)).json() as Promise<Record<string, string>>;
 
 describe("consent notice for client consultations", () => {
   it("is version v4, so that clients who consented to v3 are asked again", async () => {
@@ -16,7 +18,7 @@ describe("consent notice for client consultations", () => {
 
   it("states the purpose once", async () => {
     const notice = await fetchNotice();
-    const purposeCount = Object.values(notice).filter((value) => value.includes("回答案と手続き")).length;
+    const purposeCount = Object.values(notice).filter((value) => value.includes("入退社等の手続き案の作成")).length;
     expect(purposeCount).toBe(1);
     expect(JSON.stringify(notice).split("利用目的").length - 1).toBe(1);
   });

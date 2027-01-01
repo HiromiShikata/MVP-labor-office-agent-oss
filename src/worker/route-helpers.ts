@@ -53,11 +53,11 @@ export type WorkerContext = { Bindings: Env; Variables: { user: User | null; cli
 export type WorkerApp = Hono<WorkerContext>;
 
 export const notice = {
-  purpose: "労務相談への回答、入退社等の手続き案の作成、期限管理、根拠資料の表示およびAI品質評価のために利用します。",
-  retention: "利用目的に必要な期間保存し、不要となったデータは削除します。",
-  consent: "個人データを入力して送信する前に、利用目的と保存期間を確認し同意してください。",
-  scope:
-    "この試作では、架空データではなく、顧問先から提供された実際の個人データのみを、労務相談への回答案作成、入退社等の手続き案作成、期限管理、根拠資料の表示およびAI品質評価のために取り扱います。",
+  purpose: "利用目的は、労務相談への回答案と入退社等の手続き案の作成、期限の管理、回答の品質の確認です。",
+  answerReview: "回答案は AI が作り、社会保険労務士が内容を確かめてから返信します。",
+  processing: "入力した内容は Cloudflare Workers AI で処理され、AI の学習には使われません。",
+  retention: "必要な期間だけ保存し、不要となったデータは削除します。",
+  consent: "個人データを入力して送信する前に、内容を確認し同意してください。",
   noticeVersion: CURRENT_NOTICE_VERSION,
 };
 

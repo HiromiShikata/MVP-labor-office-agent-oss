@@ -130,6 +130,7 @@ export async function procedureCreateFromEmployeeEvent(
         leaveDate: input.leaveDate,
         lossDate,
       }),
+      schemaVersion: "shaho-loss-v1",
     });
     return { outcome: "created", procedureCaseId, deadlineOn: leaveDeadlineOn, draftId: leaveDraftId, missingFields: [] };
   }

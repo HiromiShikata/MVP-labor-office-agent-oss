@@ -352,7 +352,7 @@ const editedClient = { name: "Edited", prefecture: "千葉県", municipality: "�
 const storedName = async (db: D1LikeDatabase, id: string) => (await db.prepare("SELECT name FROM clients WHERE id=?").bind(id).first<{ name: string }>())?.name;
 
 const createAcquisition = async (db: D1LikeDatabase, employee: Record<string, unknown>) => {
-  await db.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").bind("client-a", "v3", "office", now).run();
+  await db.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").bind("client-a", "v4", "office", now).run();
   const response = await sendJson(
     "/api/employee-events",
     "POST",

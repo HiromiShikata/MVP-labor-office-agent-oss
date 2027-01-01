@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { articleExcerpt } from "../../../../../domain/law/article-excerpt";
 import { Badge } from "../../../../components/ui/badge";
 import { Breadcrumb } from "../../../../components/ui/breadcrumb";
@@ -27,7 +28,41 @@ const formatJapaneseDate = (date: string) => {
   return year && month && day ? `${year}年${month}月${day}日` : date;
 };
 
-export function ProcedureDetailView({ model, onApprove }: { model: ProcedureDetailModel; onApprove: () => void }) {
+function LeaveDateForm({ initialLeaveDate, onSave }: { initialLeaveDate: string; onSave: (leaveDate: string) => void }) {
+  const [leaveDate, setLeaveDate] = useState(initialLeaveDate);
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(leaveDate);
+      }}
+    >
+      <label className="flex flex-col gap-1">
+        退社日
+        <input
+          className="w-40 rounded border border-slate-300 px-2 py-1"
+          type="date"
+          value={leaveDate}
+          onChange={(event) => setLeaveDate(event.target.value)}
+        />
+      </label>
+      <Button className="self-start border border-slate-200 !px-2.5 !py-[5px] text-sm font-semibold leading-5" type="submit">
+        保存
+      </Button>
+    </form>
+  );
+}
+
+export function ProcedureDetailView({
+  model,
+  onApprove,
+  onSaveLeaveDate,
+}: {
+  model: ProcedureDetailModel;
+  onApprove: () => void;
+  onSaveLeaveDate?: (leaveDate: string) => void;
+}) {
   const { procedure, detail, draft, deadlineOn } = model;
   const status = statusLabels[procedure.status];
   const filing = detail.filing;
@@ -72,6 +107,9 @@ export function ProcedureDetailView({ model, onApprove }: { model: ProcedureDeta
           {filing || draftEntries.length || draft.missingRequiredFields.length ? (
             <div className="flex flex-col gap-4">
               {filing ? <FilingLines filing={filing} /> : null}
+              {procedure.kind === "social_insurance_loss" && procedure.status === "drafted" && onSaveLeaveDate ? (
+                <LeaveDateForm initialLeaveDate={draft.fields.leaveDate ?? ""} onSave={onSaveLeaveDate} />
+              ) : null}
               {draftEntries.map(([key, value]) => (
                 <p key={key}>
                   {key}　{value}

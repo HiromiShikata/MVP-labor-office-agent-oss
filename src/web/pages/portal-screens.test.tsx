@@ -28,8 +28,9 @@ describe("PortalConsultationPage", () => {
       "GET /api/notice": jsonResponse({
         purpose: "実際の相談を回答案の作成に使います。",
         retention: "必要な期間保存します。",
-        scope: "実際の個人データを扱います。",
-        noticeVersion: "v3",
+        answerReview: "回答案は AI が作り、社会保険労務士が内容を確かめてから返信します。",
+        processing: "入力した内容は Cloudflare Workers AI で処理され、AI の学習には使われません。",
+        noticeVersion: "v4",
       }),
       "GET /api/consents?clientId=client-1": jsonResponse({ error: "consent_not_found" }, 404),
       "POST /api/consents": jsonResponse({ consent: { id: "consent-1" } }, 201),
@@ -37,7 +38,7 @@ describe("PortalConsultationPage", () => {
     });
     render(<PortalConsultationPage />);
     expect(await screen.findByText("実際の相談を回答案の作成に使います。")).toBeTruthy();
-    expect(screen.getByText("実際の個人データを扱います。")).toBeTruthy();
+    expect(screen.getByText("入力した内容は Cloudflare Workers AI で処理され、AI の学習には使われません。")).toBeTruthy();
     expect(screen.getByText("必要な期間保存します。")).toBeTruthy();
     expect(screen.getByText("実際の相談を回答案の作成に使います。").compareDocumentPosition(screen.getByRole("checkbox", { name: "利用目的への同意" }))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -49,7 +50,7 @@ describe("PortalConsultationPage", () => {
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/consents",
-        expect.objectContaining({ body: JSON.stringify({ clientId: "client-1", noticeVersion: "v3", consentedBy: "client-1" }) }),
+        expect.objectContaining({ body: JSON.stringify({ clientId: "client-1", noticeVersion: "v4", consentedBy: "client-1" }) }),
       ),
     );
   });
@@ -57,7 +58,7 @@ describe("PortalConsultationPage", () => {
   it("reposts consent when the stored latest consent is older than the fetched notice", async () => {
     const fetchMock = installFetchRouter({
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
       "GET /api/consents?clientId=client-1": jsonResponse({
         clientId: "client-1",
         noticeVersion: "v2",
@@ -76,7 +77,7 @@ describe("PortalConsultationPage", () => {
     await waitFor(() =>
       expect(fetchMock).toHaveBeenCalledWith(
         "/api/consents",
-        expect.objectContaining({ method: "POST", body: JSON.stringify({ clientId: "client-1", noticeVersion: "v3", consentedBy: "client-1" }) }),
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ clientId: "client-1", noticeVersion: "v4", consentedBy: "client-1" }) }),
       ),
     );
   });
@@ -84,13 +85,14 @@ describe("PortalConsultationPage", () => {
   it("does not post consent when the stored latest consent matches the fetched notice", async () => {
     const fetchMock = installFetchRouter({
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
       "GET /api/consents?clientId=client-1": jsonResponse({
         clientId: "client-1",
-        noticeVersion: "v3",
+        noticeVersion: "v4",
         consentedBy: "client-1",
         consentedAt: "2026-12-22T00:00:00.000Z",
       }),
+      "POST /api/consents": jsonResponse({ clientId: "client-1", noticeVersion: "v4", consentedBy: "client-user" }, 201),
       "POST /api/consultations": jsonResponse({ consultationId: "new", status: "needs_review" }),
     });
     render(<PortalConsultationPage />);
@@ -132,7 +134,7 @@ describe("PortalConsultationPage", () => {
         consultations: [{ id: "consultation-1", subject: "有給休暇", question: "質問", status: "needs_review" }],
         total: 1,
       }),
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
     });
     render(<PortalConsultationPage />);
     expect((await screen.findByText("有給休暇")).closest("a")?.getAttribute("href")).toBe("/portal/consultations/consultation-1");
@@ -150,13 +152,6 @@ describe("PortalConsultationPage", () => {
           total: 1,
         });
       },
-      "GET /api/consents?clientId=client-1": jsonResponse({
-        clientId: "client-1",
-        noticeVersion: "v3",
-        consentedBy: "client-1",
-        consentedAt: "2026-12-22T00:00:00.000Z",
-      }),
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
       "POST /api/consultations": jsonResponse({ consultationId: "new", status: "needs_review", label: "確認待ち" }),
     });
     render(<PortalConsultationPage />);
@@ -176,7 +171,7 @@ describe("PortalConsultationPage", () => {
   it("shows a submission error when consent is not checked", async () => {
     const fetchMock = installFetchRouter({
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
     });
     render(<PortalConsultationPage />);
     await screen.findByTestId("empty-state");
@@ -206,7 +201,7 @@ describe("PortalConsultationPage", () => {
       }),
       "POST /api/consultations": jsonResponse({ consultationId: "consultation-2", label: "AI による回答" }),
       "GET /api/consents?clientId=client-1": jsonResponse({ error: "consent_not_found" }, 404),
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
       "POST /api/consents": jsonResponse({ consent: { id: "consent-1" } }, 201),
       "POST /api/consultations/consultation-1/review-request?clientId=client-1": jsonResponse({ consultationId: "consultation-1", status: "review_requested" }),
     });
@@ -243,7 +238,7 @@ describe("PortalConsultationPage", () => {
   ])("renders $name state", async ({ route, state }) => {
     installFetchRouter({
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": route,
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
     });
     render(<PortalConsultationPage />);
     expect(await screen.findByTestId(state)).toBeTruthy();
@@ -253,7 +248,7 @@ describe("PortalConsultationPage", () => {
     const fetchMock = installFetchRouter({
       "GET /api/me": jsonResponse({ role: "client", clientId: null }),
       "GET /api/consultations?limit=50&offset=0": jsonResponse({ consultations: [], total: 0 }),
-      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v3" }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
     });
     render(<PortalConsultationPage />);
     await screen.findByText("目的");

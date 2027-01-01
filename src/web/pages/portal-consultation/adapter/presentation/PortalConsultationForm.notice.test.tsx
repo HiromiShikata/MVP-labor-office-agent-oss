@@ -19,7 +19,6 @@ describe("PortalConsultationForm consent notice", () => {
     }
     expect(text).not.toContain("この試作");
     expect(text).not.toContain("架空");
-    expect(text.split("利用目的").length - 1).toBe(2);
     expect(screen.getByLabelText("利用目的への同意")).toBeTruthy();
   });
 });

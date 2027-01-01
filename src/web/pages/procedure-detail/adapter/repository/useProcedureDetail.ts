@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { fetchJson } from "../../../../api/api-client";
 import type { ProcedureDetail, ProcedureDetailModel, ProcedureDetailRecord, ProcedureDraftFields } from "../../domain/types";
 
@@ -33,23 +33,48 @@ export function useProcedureDetail(id: string, clientId: string | null) {
   const [model, setModel] = useState<ProcedureDetailModel | null>(null);
   const [error, setError] = useState(false);
   const [approvalError, setApprovalError] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const loadDetail = useCallback(
+    (active: () => boolean) => {
+      fetchJson<ProcedureResponse>(`/api/procedures/${id}${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`)
+        .then((response) => {
+          if (!active()) return;
+          setModel({
+            procedure: response.procedureCase,
+            detail: response.detail,
+            draft: parseProcedureDraft(response.draft),
+            deadlineOn: response.deadline?.dueOn ?? null,
+          });
+        })
+        .catch(() => active() && setError(true));
+    },
+    [id, clientId],
+  );
   useEffect(() => {
     let active = true;
-    fetchJson<ProcedureResponse>(`/api/procedures/${id}${clientId ? `?clientId=${encodeURIComponent(clientId)}` : ""}`)
-      .then((response) => {
-        if (!active) return;
-        setModel({
-          procedure: response.procedureCase,
-          detail: response.detail,
-          draft: parseProcedureDraft(response.draft),
-          deadlineOn: response.deadline?.dueOn ?? null,
-        });
-      })
-      .catch(() => active && setError(true));
+    loadDetail(() => active);
     return () => {
       active = false;
     };
-  }, [id, clientId]);
+  }, [loadDetail]);
+  const saveLeaveDate = async (leaveDate: string) => {
+    if (!model) return;
+    try {
+      await fetchJson(`/api/procedures/${id}/draft`, {
+        method: "PUT",
+        headers: { "content-type": "application/json", "X-Client-Id": model.procedure.clientId },
+        body: JSON.stringify({
+          displayName: model.draft.fields.displayName,
+          applicableInsurance: model.draft.fields.applicableInsurance,
+          leaveDate,
+        }),
+      });
+      setSaveError(false);
+      loadDetail(() => true);
+    } catch {
+      setSaveError(true);
+    }
+  };
   const approve = async () => {
     if (!model) return;
     try {
@@ -64,5 +89,5 @@ export function useProcedureDetail(id: string, clientId: string | null) {
       setApprovalError(true);
     }
   };
-  return { model, error, approvalError, approve };
+  return { model, error, approvalError, approve, saveError, saveLeaveDate };
 }
