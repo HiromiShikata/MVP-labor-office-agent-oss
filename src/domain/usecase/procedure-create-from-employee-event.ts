@@ -19,6 +19,7 @@ export type ProcedureCreateFromEmployeeEventResult =
     }
   | { outcome: "invalid_hired_on" | "unsupported_monthly_remuneration"; missingFields: string[] }
   | { outcome: "collecting_info"; procedureCaseId: string; missingFields: string[]; questions: Array<{ fieldKey: string; label: string; text: string }> }
+  | { outcome: "missing_required_fields"; missingFields: string[] }
   | { outcome: "consent_required" | "invalid_procedure_case" | "invalid_leave_date" }
   | { outcome: "employee_not_found" | "employee_already_left" };
 export type EmployeeEventInput = {
@@ -94,6 +95,11 @@ export async function procedureCreateFromEmployeeEvent(
     } catch {
       return { outcome: "invalid_leave_date" };
     }
+    const leaveMissingFields = [
+      ...(typeof employee.displayName === "string" && employee.displayName.trim() !== "" ? [] : ["displayName"]),
+      ...(typeof employee.applicableInsurance === "string" && employee.applicableInsurance.trim() !== "" ? [] : ["applicableInsurance"]),
+    ];
+    if (leaveMissingFields.length > 0) return { outcome: "missing_required_fields", missingFields: leaveMissingFields };
     const leaveDraftId = ports.createId();
     if (registeredEmployeeId === null) await createEmployee();
     else {

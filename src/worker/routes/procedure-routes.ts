@@ -90,6 +90,7 @@ export const registerProcedureRoutes = (app: WorkerApp) => {
         missingFields: result.missingFields,
       });
     if (result.outcome === "invalid_leave_date") return jsonError("invalid_leave_date", 400);
+    if (result.outcome === "missing_required_fields") return c.json({ error: "missing_required_fields", missingFields: result.missingFields }, 400);
     if (result.outcome === "employee_not_found") return jsonError("employee_not_found", 404);
     if (result.outcome === "employee_already_left") return jsonError("employee_already_left", 409);
     if (result.outcome === "invalid_hired_on") return jsonError("invalid_hired_on", 400);
