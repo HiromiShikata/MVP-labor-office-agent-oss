@@ -227,7 +227,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
         reasons: consultation.reasons ?? [],
         ...(c.get("clientCompanyScope")?.kind === "client"
           ? result.answer?.approvedBy
-            ? { answer: result.answer.body }
+            ? { answer: { body: result.answer.body, citations: result.citations.map(({ body: _body, ...citation }) => citation) } }
             : {}
           : authenticatedPrincipal?.role === "client"
             ? result.answer && (approved || result.answer.disposition === "auto_answered")
@@ -236,7 +236,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
             : result.answer && isOffice(c) && !approved
               ? { answer: { body: result.answer.body, confidence: result.answer.confidence, citations } }
               : approved
-                ? { answer: result.answer?.body }
+                ? { answer: result.answer ? { body: result.answer.body, citations } : undefined }
                 : {}),
         approvedBy: result.answer?.approvedBy ?? null,
         ...(result.answer?.disposition === "auto_answered" ? { label: "AI による回答" } : {}),
