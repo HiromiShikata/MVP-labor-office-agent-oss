@@ -18,6 +18,8 @@ import { checkPermissionScope } from "../domain/role/check-permission-scope";
 import type { PermissionScope } from "../domain/role/permission-scope";
 import { isTenantAuthEnabled } from "../domain/tenant/tenant-auth-flag";
 import { tenantExportDeadlineAt } from "../domain/tenant/tenant-retention";
+import type { TermsConsentRepository } from "../domain/usecase/adapter-interface/repository/terms-consent-repository";
+import type { TermsVersionRepository } from "../domain/usecase/adapter-interface/repository/terms-version-repository";
 import type { User } from "../domain/user/user";
 import { readUserSessionCookie } from "./user-session-cookie";
 
@@ -41,10 +43,15 @@ export type StripeBillingDeps = {
   subscriptionEventStore: StripeSubscriptionEventStore;
   tenantContractRepository: TenantContractRepository;
   checkoutAttemptRepository: StripeCheckoutAttemptRepository;
+  termsVersionRepository: TermsVersionRepository;
+  termsConsentRepository: TermsConsentRepository;
   newId: () => string;
   clock: { nowUnixSeconds(): number };
   waitMs?: (ms: number) => Promise<void>;
 };
+
+type TermsVersionKindForConsent = "terms-of-service" | "privacy-policy";
+const TERMS_KINDS_REQUIRED_FOR_CHECKOUT: readonly TermsVersionKindForConsent[] = ["terms-of-service", "privacy-policy"];
 
 const WEBHOOK_TOLERANCE_SECONDS = 300;
 const CHECKOUT_LEASE_SECONDS = 300;
@@ -133,6 +140,16 @@ export function stripeBillingRoutes(deps: StripeBillingDeps) {
     return new Response(JSON.stringify({ received: true }), { status: 200, headers: { "content-type": "application/json" } });
   });
 
+  const termsConsentMissing = async (userId: string, at: string): Promise<TermsVersionKindForConsent | null> => {
+    for (const kind of TERMS_KINDS_REQUIRED_FOR_CHECKOUT) {
+      const version = await deps.termsVersionRepository.findCurrent(kind, at);
+      if (version === null) return kind;
+      const consent = await deps.termsConsentRepository.findByUserAndVersion(userId, version.id);
+      if (consent === null) return kind;
+    }
+    return null;
+  };
+
   app.post("/api/billing/checkout-sessions", requireStripeBindings("STRIPE_PRICE_ID", "STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"), async (c) => {
     const priceId = c.env.STRIPE_PRICE_ID ?? "";
     const session = await sessionFor(c.req.raw);
@@ -140,6 +157,8 @@ export function stripeBillingRoutes(deps: StripeBillingDeps) {
     if (!canManageBilling(session)) return errorResponse("forbidden", 403);
     const tenantId = session.user.tenantId;
     if (tenantId === null) return errorResponse("tenant_required", 403);
+    const missingConsent = await termsConsentMissing(session.user.id, nowIso());
+    if (missingConsent !== null) return errorResponse(`terms_consent_required:${missingConsent}`, 403);
     const current = await deps.subscriptionRepository.findByTenantId(tenantId);
     if (current !== null && isTenantEntitled(current)) return errorResponse(`subscription_already_active:${current.status}`, 409);
     const origin = new URL(c.req.url).origin;

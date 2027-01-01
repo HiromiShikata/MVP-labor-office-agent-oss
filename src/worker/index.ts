@@ -18,6 +18,8 @@ import { D1TenantContractRepository } from "../adapter/d1/D1TenantContractReposi
 import { D1TenantDataRepository } from "../adapter/d1/D1TenantDataRepository";
 import { D1TenantSsoConnectionRepository } from "../adapter/d1/D1TenantSsoConnectionRepository";
 import { D1TenantSsoLoginAttemptRepository } from "../adapter/d1/D1TenantSsoLoginAttemptRepository";
+import { D1TermsConsentRepository } from "../adapter/d1/D1TermsConsentRepository";
+import { D1TermsVersionRepository } from "../adapter/d1/D1TermsVersionRepository";
 import { D1UserClientRepository } from "../adapter/d1/D1UserClientRepository";
 import { FetchOidcClient } from "../adapter/oidc/FetchOidcClient";
 import { createSesMailSenderFromEnv } from "../adapter/ses/createSesMailSenderFromEnv";
@@ -371,6 +373,8 @@ const stripeBillingDeps = (env: Env): StripeBillingDeps => ({
   subscriptionEventStore: new D1StripeSubscriptionEventStore(env.DB, () => id()),
   unexpectedSubscriptionNotifier: new ConsoleUnexpectedSubscriptionNotifier(),
   checkoutAttemptRepository: new D1StripeCheckoutAttemptRepository(env.DB),
+  termsVersionRepository: new D1TermsVersionRepository(env.DB),
+  termsConsentRepository: new D1TermsConsentRepository(env.DB),
   newId: () => id(),
   clock: { nowUnixSeconds: () => Math.floor(Date.now() / 1000) },
 });

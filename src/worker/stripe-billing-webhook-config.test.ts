@@ -28,6 +28,20 @@ describe("Stripe webhook configuration with TENANT_AUTH_ENABLED on", () => {
       unexpectedSubscriptionNotifier: { notifyUnexpectedSubscription: async () => {} },
       tenantContractRepository: { findContractEndedAt: async () => null },
       checkoutAttemptRepository: {} as never,
+      termsVersionRepository: {
+        findCurrent: async (kind: string) => ({ id: `terms-${kind}`, kind, name: kind, effectiveAt: "2026-01-01T00:00:00.000Z", body: "" }),
+      } as never,
+      termsConsentRepository: {
+        findByUserAndVersion: async (userId: string, termsVersionId: string) => ({
+          id: "consent",
+          tenantId: "tenant-a",
+          userId,
+          termsVersionId,
+          kind: "terms-of-service",
+          name: "terms",
+          consentedAt: "2026-01-01T00:00:00.000Z",
+        }),
+      } as never,
       newId: () => "id",
       clock: { nowUnixSeconds: () => 1_800_000_000 },
     } as never);

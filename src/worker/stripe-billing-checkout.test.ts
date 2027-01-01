@@ -70,6 +70,20 @@ const routesFor = (options: {
     subscriptionRepository: { findByTenantId: async () => null, save: async () => {} },
     stripeClient: options.stripe.client,
     checkoutAttemptRepository: options.attempts,
+    termsVersionRepository: {
+      findCurrent: async (kind: string) => ({ id: `terms-${kind}`, kind, name: kind, effectiveAt: "2026-01-01T00:00:00.000Z", body: "" }),
+    } as never,
+    termsConsentRepository: {
+      findByUserAndVersion: async (userId: string, termsVersionId: string) => ({
+        id: "consent",
+        tenantId: "tenant-a",
+        userId,
+        termsVersionId,
+        kind: "terms-of-service",
+        name: "terms",
+        consentedAt: "2026-01-01T00:00:00.000Z",
+      }),
+    } as never,
     newId: (() => {
       let next = 0;
       return () => `attempt-${++next}`;

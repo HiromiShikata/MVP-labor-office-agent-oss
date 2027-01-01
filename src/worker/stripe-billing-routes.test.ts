@@ -29,6 +29,20 @@ const deps = (subscription: unknown = null, ports = inMemoryStripeEventPorts(nul
   subscriptionChangeNotifier: { notify: async () => {} },
   tenantContractRepository: { findContractEndedAt: async () => null },
   checkoutAttemptRepository: openCheckoutAttempts(),
+  termsVersionRepository: {
+    findCurrent: async (kind: string) => ({ id: `terms-${kind}`, kind, name: kind, effectiveAt: "2026-01-01T00:00:00.000Z", body: "" }),
+  } as never,
+  termsConsentRepository: {
+    findByUserAndVersion: async (userId: string, termsVersionId: string) => ({
+      id: "consent",
+      tenantId: "tenant-a",
+      userId,
+      termsVersionId,
+      kind: "terms-of-service",
+      name: "terms",
+      consentedAt: "2026-01-01T00:00:00.000Z",
+    }),
+  } as never,
   newId: () => "attempt-id",
   clock: { nowUnixSeconds: () => 1_800_000_000 },
 });

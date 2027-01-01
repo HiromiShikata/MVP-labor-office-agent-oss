@@ -41,6 +41,20 @@ const deps = (overrides: Record<string, unknown> = {}, record: { verified: numbe
   subscriptionChangeNotifier: { notify: async () => {} },
   tenantContractRepository: { findContractEndedAt: async () => null },
   checkoutAttemptRepository: { reserve: async () => true, findOpen: async () => null, recordUrl: async () => {}, release: async () => {} },
+  termsVersionRepository: {
+    findCurrent: async (kind: string) => ({ id: `terms-${kind}`, kind, name: kind, effectiveAt: "2026-01-01T00:00:00.000Z", body: "" }),
+  } as never,
+  termsConsentRepository: {
+    findByUserAndVersion: async (userId: string, termsVersionId: string) => ({
+      id: "consent",
+      tenantId: "tenant-a",
+      userId,
+      termsVersionId,
+      kind: "terms-of-service",
+      name: "terms",
+      consentedAt: "2026-01-01T00:00:00.000Z",
+    }),
+  } as never,
   newId: () => "attempt-id",
   clock: { nowUnixSeconds: () => 1_800_000_000 },
   ...overrides,
