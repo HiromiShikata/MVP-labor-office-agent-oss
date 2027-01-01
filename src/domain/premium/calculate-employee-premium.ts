@@ -26,11 +26,13 @@ export class UnsupportedPrefectureError extends Error {
 }
 
 const roundOfficialAmount = (numerator: number, denominator: number) => Math.ceil((numerator * 2 - denominator) / (2 * denominator));
+const healthRateTenThousandthsOf = (prefecture: string) =>
+  Object.hasOwn(prefectureHealthRateTenThousandths, prefecture) ? prefectureHealthRateTenThousandths[prefecture] : undefined;
 
 export function buildPremiumRateRow(input: { grade: number; prefecture: string }): PremiumRateRow {
   const gradeRow = premiumGradeTable.find((candidate) => candidate.grade === input.grade);
   if (!gradeRow) throw new Error(`Unknown premium grade: ${input.grade}`);
-  const healthRate = prefectureHealthRateTenThousandths[input.prefecture];
+  const healthRate = healthRateTenThousandthsOf(input.prefecture);
   if (healthRate === undefined) throw new UnsupportedPrefectureError(input.prefecture);
   const standard = gradeRow.standardRemunerationYen;
   return {
@@ -64,7 +66,7 @@ const findPremiumGradeRow = (monthlyRemunerationYen: number) =>
   });
 
 export function calculateEmployeePremium(input: EmployeePremiumInput): EmployeePremium {
-  if (prefectureHealthRateTenThousandths[input.prefecture] === undefined) throw new UnsupportedPrefectureError(input.prefecture);
+  if (healthRateTenThousandthsOf(input.prefecture) === undefined) throw new UnsupportedPrefectureError(input.prefecture);
   const gradeRow = findPremiumGradeRow(input.standardRemunerationYen);
   if (!gradeRow) throw new Error("remuneration is not in the table");
   const row = buildPremiumRateRow({ grade: gradeRow.grade, prefecture: input.prefecture });
