@@ -21,6 +21,12 @@ const statusLabels: Record<string, { label: string; icon: IconName; className: s
 const headingClassName = "mb-4 text-base font-semibold leading-6";
 const detailCardClassName = ringCardClassName.replace("ring-slate-900/10", "ring-[#e0e4e8]");
 
+const draftFieldLabels: Record<string, { label: string; isDate: boolean }> = {
+  displayName: { label: "氏名", isDate: false },
+  applicableInsurance: { label: "加入保険", isDate: false },
+  lossDate: { label: "資格喪失日", isDate: true },
+};
+
 const formatYen = (value: number) => `${value.toLocaleString("ja-JP")}円`;
 const formatRate = (rate: number) => `${Number((rate * 100).toFixed(2))}%`;
 const formatJapaneseDate = (date: string) => {
@@ -66,7 +72,7 @@ export function ProcedureDetailView({
   const { procedure, detail, draft, deadlineOn } = model;
   const status = statusLabels[procedure.status];
   const filing = detail.filing;
-  const draftEntries = filing ? [] : Object.entries(draft.fields);
+  const draftEntries = (filing ? [] : Object.entries(draft.fields)).filter(([key]) => key !== "leaveDate");
   return (
     <div className="pt-px">
       <Breadcrumb parent={{ label: "手続き", href: "/admin/procedures" }} current={procedureKindShortLabel(procedure.kind)} />
@@ -97,6 +103,7 @@ export function ProcedureDetailView({
                 {detail.employee.ageYears === null ? "" : `　${detail.employee.ageYears}歳`}
               </p>
               {detail.employee.hiredOn ? <p>入社日　{formatJapaneseDate(detail.employee.hiredOn)}</p> : null}
+              {detail.employee.leaveDate ? <p>退社日　{formatJapaneseDate(detail.employee.leaveDate)}</p> : null}
             </div>
           ) : (
             <p>対象従業員はありません</p>
@@ -110,11 +117,14 @@ export function ProcedureDetailView({
               {procedure.kind === "social_insurance_loss" && procedure.status === "drafted" && onSaveLeaveDate ? (
                 <LeaveDateForm initialLeaveDate={draft.fields.leaveDate ?? ""} onSave={onSaveLeaveDate} />
               ) : null}
-              {draftEntries.map(([key, value]) => (
-                <p key={key}>
-                  {key}　{value}
-                </p>
-              ))}
+              {draftEntries.map(([key, value]) => {
+                const field = draftFieldLabels[key];
+                return (
+                  <p key={key}>
+                    {field ? field.label : key}　{field?.isDate ? formatJapaneseDate(value) : value}
+                  </p>
+                );
+              })}
               {draft.missingRequiredFields.map((field) => (
                 <p className="text-amber-800" key={field}>
                   不足：<span>{field}</span>

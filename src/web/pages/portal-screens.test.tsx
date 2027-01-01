@@ -152,6 +152,13 @@ describe("PortalConsultationPage", () => {
           total: 1,
         });
       },
+      "GET /api/consents?clientId=client-1": jsonResponse({
+        clientId: "client-1",
+        noticeVersion: "v4",
+        consentedBy: "client-1",
+        consentedAt: "2026-12-22T00:00:00.000Z",
+      }),
+      "GET /api/notice": jsonResponse({ purpose: "目的", retention: "保存期間", scope: "対象範囲", noticeVersion: "v4" }),
       "POST /api/consultations": jsonResponse({ consultationId: "new", status: "needs_review", label: "確認待ち" }),
     });
     render(<PortalConsultationPage />);
