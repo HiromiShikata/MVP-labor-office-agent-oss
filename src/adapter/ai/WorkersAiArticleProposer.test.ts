@@ -112,3 +112,47 @@ describe("WorkersAiBindingArticleGenerator", () => {
     await expect(new WorkersAiBindingArticleGenerator({ run }).generate(prompt)).rejects.toThrow("binding down");
   });
 });
+
+function recordedGemmaChatCompletion(content: string | null, usage: { prompt_tokens: number; completion_tokens: number }) {
+  return {
+    id: "chatcmpl-recorded",
+    object: "chat.completion",
+    created: 1798784363,
+    model: "@cf/google/gemma-4-26b-a4b-it",
+    choices: [
+      {
+        index: 0,
+        message: { role: "assistant", content, refusal: null, audio: null, function_call: null, reasoning: null },
+        logprobs: null,
+        finish_reason: "stop",
+        stop_reason: 106,
+      },
+    ],
+    usage: { ...usage, total_tokens: usage.prompt_tokens + usage.completion_tokens, neurons: 1.6363636255264282 },
+  };
+}
+
+describe("WorkersAiArticleProposer with a Workers AI chat completion", () => {
+  it("resolves the articles from the chat completion text and keeps thinking off", async () => {
+    const run = vi
+      .fn()
+      .mockResolvedValue(
+        recordedGemmaChatCompletion('{"articles":[{"lawTitle":"労働基準法","locator":"第37条"}]}', { prompt_tokens: 42, completion_tokens: 46 }),
+      );
+    const proposal = await new WorkersAiArticleProposer(new WorkersAiBindingArticleGenerator({ run })).propose(input);
+    expect(proposal).toEqual({
+      articles,
+      inputTokens: 42,
+      outputTokens: 46,
+      neurons: convertTokensToNeurons({ model: WORKERS_AI_CONSULTATION_MODEL, inputTokens: 42, outputTokens: 46 }),
+    });
+    expect(run.mock.calls[0][1]).toMatchObject({ chat_template_kwargs: { enable_thinking: false }, response_format: { type: "json_object" } });
+  });
+
+  it("keeps the token counts of a chat completion without text so the failed call is still counted", async () => {
+    const run = vi.fn().mockResolvedValue(recordedGemmaChatCompletion(null, { prompt_tokens: 100, completion_tokens: 1000 }));
+    const result = new WorkersAiArticleProposer(new WorkersAiBindingArticleGenerator({ run })).propose(input);
+    await expect(result).rejects.toBeInstanceOf(ArticleProposalFailure);
+    await expect(result).rejects.toMatchObject({ inputTokens: 100, outputTokens: 1000 });
+  });
+});
