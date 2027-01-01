@@ -62,7 +62,14 @@ export type ProcedureRepository = {
   createProcedure(procedure: ProcedureRecord): Promise<void>;
   createEmployeeEvent(event: { id: string; clientId: string; employeeId: string; kind: string; payload: string; createdAt: string }): Promise<void>;
   createDeadline(record: { id: string; procedureCaseId: string; dueOn: string }): Promise<void>;
-  createDraft(record: { id: string; procedureCaseId: string; payload: string; status?: string; schemaVersion?: string }): Promise<void>;
+  createDraft(record: {
+    id: string;
+    procedureCaseId: string;
+    payload: string;
+    status?: string;
+    schemaVersion?: string;
+    validationJson?: string;
+  }): Promise<void>;
   list(clientId: string, status: string | null, kind?: string | null, dueWithin?: string | null): Promise<ProcedureRecord[]>;
   find(id: string): Promise<ProcedureRecord | null>;
   findDeadline(id: string): Promise<DeadlineRecord | null>;

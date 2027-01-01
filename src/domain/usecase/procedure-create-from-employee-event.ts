@@ -136,6 +136,7 @@ export async function procedureCreateFromEmployeeEvent(
         lossDate,
       }),
       schemaVersion: "shaho-loss-v1",
+      validationJson: JSON.stringify({ errors: leaveMissingFields }),
     });
     return { outcome: "created", procedureCaseId, deadlineOn: leaveDeadlineOn, draftId: leaveDraftId, missingFields: leaveMissingFields };
   }
