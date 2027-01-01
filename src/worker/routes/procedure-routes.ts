@@ -89,6 +89,7 @@ export const registerProcedureRoutes = (app: WorkerApp) => {
         draftId: result.draftId,
         missingFields: result.missingFields,
       });
+    if (result.outcome === "invalid_leave_date") return jsonError("invalid_leave_date", 400);
     if (result.outcome === "employee_not_found") return jsonError("employee_not_found", 404);
     if (result.outcome === "employee_already_left") return jsonError("employee_already_left", 409);
     if (result.outcome === "invalid_hired_on") return jsonError("invalid_hired_on", 400);
@@ -186,7 +187,7 @@ export const registerProcedureRoutes = (app: WorkerApp) => {
     if (!input || !Array.isArray(input.procedureCaseIds)) return jsonError("invalid_request", 400);
     if (isTenantAuthEnabled(c.env) && !(await tenantPermitted(c, scope))) return jsonError("forbidden", 403);
     const result = await procedureBulkApprove(
-      { procedureCaseIds: input.procedureCaseIds, clientId: scope, timestamp: now() },
+      { procedureCaseIds: input.procedureCaseIds, clientId: scope, timestamp: now(), approvedBy: c.get("user")?.id ?? "office" },
       { repository: procedureRepository(c.env) },
     );
     return result.outcome === "partial_failure"

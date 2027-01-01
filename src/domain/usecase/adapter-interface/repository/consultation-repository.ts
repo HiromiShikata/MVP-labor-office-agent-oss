@@ -62,7 +62,7 @@ export type ConsultationRepository = {
   updateAnswerBody?: (id: string, body: string) => Promise<void>;
   findAgentEvidenceIds(id: string): Promise<string[]>;
   findEvidenceByIds(ids: string[]): Promise<Array<Pick<EvidenceRecord, "id" | "title" | "locator" | "sourceUrl"> & { body?: string }>>;
-  approve(id: string, timestamp: string): Promise<void>;
+  approve(id: string, timestamp: string, approvedBy: string): Promise<void>;
   requestReview(id: string, timestamp: string): Promise<void>;
 };
 export type ConsultationAnswerResult = {
