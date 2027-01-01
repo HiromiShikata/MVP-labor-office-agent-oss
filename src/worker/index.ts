@@ -728,11 +728,7 @@ app.get("/api/users", async (c) => {
   const hasTenantVisibility =
     user.role === "Owner" ||
     actorScopes.includes("user-and-role") ||
-    actorScopes.includes("organization") ||
-    actorOperations.some(
-      (grant) =>
-        (grant.operation === "user-manage" || grant.operation === "organization-manage" || grant.operation === "role-manage") && grant.visibility === "tenant",
-    );
+    actorOperations.some((grant) => (grant.operation === "user-manage" || grant.operation === "role-manage") && grant.visibility === "tenant");
   const visibleUsers = hasTenantVisibility
     ? users
     : (await Promise.all(users.map(async (target) => ((await userVisibleToActor(c, user, target.id)) ? target : null)))).filter(

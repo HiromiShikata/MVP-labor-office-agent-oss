@@ -359,7 +359,6 @@ const ROLE_OPERATION_ROUTE_TABLE: readonly {
       { operation: "user-manage", visibility: "viewable-organizations" },
       { operation: "role-manage", visibility: "viewable-organizations" },
       { operation: "role-manage", visibility: "tenant" },
-      { operation: "organization-manage", visibility: "tenant" },
     ],
     methods: ["GET"],
     matches: (path) => path === "/api/users",

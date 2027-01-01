@@ -299,9 +299,9 @@ describe("GET /api/users by organization-manage", () => {
   it("lists every tenant user for a tenant organization-manage holder", async () => {
     const { call } = await seed([grant("organization-manage")]);
     const response = await call("staff-a", "GET", "/api/users");
-    expect(response.status).toBe(200);
-    const ids = ((await response.json()) as { users: Array<{ id: string }> }).users.map((user) => user.id);
-    expect(ids.sort()).toEqual(["inside", "outside", "owner-a", "staff-a"]);
+    const text = await response.text();
+    expect(response.status).toBe(403);
+    expect(text).not.toContain("@example.com");
   });
 
   it("refuses a holder of an unrelated operation", async () => {
