@@ -734,6 +734,18 @@ describe("two-factor throttle cannot be bypassed", () => {
     await expect(locked.json()).resolves.toEqual({ error: "too_many_attempts" });
   });
 
+  it("counts wrong passwords from one address across different accounts and answers 429 at the address limit", async () => {
+    const harness = await makeHarness({ LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "100" });
+    const sharedAddress = "203.0.113.7";
+    for (const email of [ownerEmail, secondEmail, "third@example.test"]) {
+      const response = await harness.call("/api/auth/login", { body: { email, password: "wrong" }, ip: sharedAddress });
+      expect(response.status).toBe(401);
+    }
+    const blocked = await harness.call("/api/auth/login", { body: { email: "fourth@example.test", password: "wrong" }, ip: sharedAddress });
+    expect(blocked.status).toBe(429);
+    await expect(blocked.json()).resolves.toEqual({ error: "too_many_attempts" });
+  });
+
   it("resets the account failure count after a full two-factor login", async () => {
     const harness = await makeHarness(accountLimitOnly);
     const { secret } = await enrol(harness);
