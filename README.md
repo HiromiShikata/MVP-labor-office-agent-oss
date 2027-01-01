@@ -103,10 +103,9 @@ Otherwise the hook runs, in order:
 
 1. `npm run lint`
 2. `npm run typecheck`
-3. `npx vitest related --run` on the `.ts` and `.tsx` files that differ from `origin/main`, so only the tests related to those files run. When no such file differs, the hook runs no tests and exits `0`.
 
-The hook never runs the full suite locally. A failing lint, typecheck, or related test stops the push with a non-zero exit status.
+A failing lint or typecheck stops the push with a non-zero exit status. The hook runs no tests.
 
-The full suite runs for every pull request in the `ci` job of `.github/workflows/ci.yml`, whichever files change.
+The full test suite runs in the `ci` job of `.github/workflows/ci.yml` for every pull request. A pull request is complete only when its `ci` job passes on the latest head commit. To run tests related to a change before pushing, run `npx vitest related --run {changed files}` by hand.
 
-The hook compares against `origin/main`, so run `git fetch origin` before pushing. If `origin/main` is missing, the hook stops with an error. Do not bypass the hook with `--no-verify`.
+Do not bypass the hook with `--no-verify`.

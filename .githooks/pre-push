@@ -16,19 +16,3 @@ fi
 
 npm run lint
 npm run typecheck
-
-if ! git rev-parse --verify --quiet origin/main >/dev/null; then
-  echo "pre-push: origin/main is not available. Run 'git fetch origin' and push again." >&2
-  exit 1
-fi
-
-CHANGED_TS=$(git diff --name-only --diff-filter=ACMR origin/main...HEAD | grep -E '\.(ts|tsx)$' || true)
-
-if [ -z "$CHANGED_TS" ]; then
-  echo "pre-push: no TypeScript file differs from origin/main; no related tests to run."
-  exit 0
-fi
-
-echo "pre-push: running tests related to:"
-echo "$CHANGED_TS"
-echo "$CHANGED_TS" | tr '\n' '\0' | xargs -0 npx vitest related --run
