@@ -50,9 +50,9 @@ import { isClientCompanyUserRouteAllowed } from "../domain/user/client-company-u
 import type { User } from "../domain/user/user";
 import { clientImportHandler } from "./client-import-handler";
 import { credentialAttemptRejection, type RateLimitBinding } from "./credential-attempt-limit";
+import { operatorErrorRouteKind } from "./operator-error-route-kind";
 import { organizationCreateHandler, organizationFindHandler, organizationListHandler, organizationUpdateHandler } from "./organization-handlers";
 import { organizationImportHandler } from "./organization-import-handler";
-import { operatorErrorRouteKind } from "./operator-error-route-kind";
 import { requestBodySizeRejection } from "./request-body-limit";
 import {
   currentUser,
