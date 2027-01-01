@@ -100,7 +100,6 @@ export async function procedureCreateFromEmployeeEvent(
       ...(typeof employee.displayName === "string" && employee.displayName.trim() !== "" ? [] : ["displayName"]),
       ...(typeof employee.applicableInsurance === "string" && employee.applicableInsurance.trim() !== "" ? [] : ["applicableInsurance"]),
     ];
-    if (leaveMissingFields.length > 0) return { outcome: "missing_required_fields", missingFields: leaveMissingFields };
     const leaveDraftId = ports.createId();
     if (registeredEmployeeId === null) await createEmployee();
     else {
@@ -138,7 +137,7 @@ export async function procedureCreateFromEmployeeEvent(
       }),
       schemaVersion: "shaho-loss-v1",
     });
-    return { outcome: "created", procedureCaseId, deadlineOn: leaveDeadlineOn, draftId: leaveDraftId, missingFields: [] };
+    return { outcome: "created", procedureCaseId, deadlineOn: leaveDeadlineOn, draftId: leaveDraftId, missingFields: leaveMissingFields };
   }
   const missingFields = listMissingRequiredFields({
     name: typeof employee.displayName === "string" ? employee.displayName : null,

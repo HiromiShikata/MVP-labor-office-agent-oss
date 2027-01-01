@@ -55,15 +55,13 @@ describe("procedureCreateFromEmployeeEvent", () => {
       { employee: { displayName: "  ", applicableInsurance: "健康保険・厚生年金保険" }, missing: "displayName" },
       { employee: { displayName: "山田太郎" }, missing: "applicableInsurance" },
       { employee: { displayName: "山田太郎", applicableInsurance: "" }, missing: "applicableInsurance" },
-    ])("refuses a resignation without $missing and writes nothing", async ({ employee, missing }) => {
+    ])("records a resignation without $missing and lists the missing field", async ({ employee, missing }) => {
       const repository = fakeRepository();
       const result = await procedureCreateFromEmployeeEvent({ clientId: "client-1", kind: "leave", leaveDate: "2026-09-30", employee }, ports(repository));
-      expect(result).toEqual({ outcome: "missing_required_fields", missingFields: [missing] });
-      expect(repository.createProcedure).not.toHaveBeenCalled();
-      expect(repository.createDraft).not.toHaveBeenCalled();
-      expect(repository.createDeadline).not.toHaveBeenCalled();
-      expect(repository.createEmployee).not.toHaveBeenCalled();
-      expect(repository.markEmployeeLeft).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ outcome: "created", missingFields: [missing] });
+      expect(repository.createProcedure).toHaveBeenCalledTimes(1);
+      expect(repository.createDraft).toHaveBeenCalledTimes(1);
+      expect(repository.createDeadline).toHaveBeenCalledTimes(1);
     });
 
     it.each([
