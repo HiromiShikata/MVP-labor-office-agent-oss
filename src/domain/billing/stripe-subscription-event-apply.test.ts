@@ -178,6 +178,31 @@ describe("stripeSubscriptionEventApply", () => {
     expect(ports.claims.has("evt_paid")).toBe(false);
   });
 
+  it("keeps contract end unchanged on a failed commit and writes it once after redelivery", async () => {
+    let failNextCommit = true;
+    const ports = inMemoryStripeEventPorts(null, { failCommit: () => failNextCommit });
+    const applyDeps = deps(ports, {
+      stripeClient: { retrieveSubscription: async () => snapshot({ status: "unpaid" }) },
+      eventStore: {
+        commit: async (unit) => {
+          if (failNextCommit) {
+            failNextCommit = false;
+            throw new Error("batch failed");
+          }
+          await ports.eventStore.commit(unit);
+        },
+      },
+    });
+
+    await expect(stripeSubscriptionEventApply({ event: event("payment_failed"), ...applyDeps })).rejects.toThrow("batch failed");
+    expect(ports.contractEndedAt).toBeNull();
+    expect(ports.claims.has("evt_payment_failed")).toBe(false);
+
+    await stripeSubscriptionEventApply({ event: event("payment_failed"), ...applyDeps });
+    expect(ports.contractEndedAt).toBe("2026-12-28T00:00:00.000Z");
+    expect(ports.contractEndWrites).toEqual([{ tenantId: "tenant-a", endedAt: "2026-12-28T00:00:00.000Z" }]);
+  });
+
   it.each([
     ["checkout.session.completed", "started", { status: "active", previous: null }],
     ["invoice.payment_failed", "payment_failed", { status: "past_due", previous: "active" }],
