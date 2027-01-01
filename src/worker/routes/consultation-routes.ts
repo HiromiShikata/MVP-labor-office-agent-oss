@@ -227,7 +227,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
         createdAt: consultation.createdAt,
         updatedAt: consultation.updatedAt,
         disposition: consultation.disposition ?? result.answer?.disposition,
-        ...(isOffice(c) ? { answerHumanWritten } : {}),
+        ...(isWebScreensEnabled(c.env) && isOffice(c) ? { answerHumanWritten } : {}),
         reasons: consultation.reasons ?? [],
         ...(c.get("clientCompanyScope")?.kind === "client"
           ? result.answer?.approvedBy
@@ -257,7 +257,10 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
       if (!consultation || !(await tenantPermitted(c, consultation.clientId))) return jsonError("forbidden", 403);
     }
     if (!(await repository.findAnswer(c.req.param("id")))) return jsonError("not_found", 404);
-    const result = await consultationAnswerEdit({ consultationId: c.req.param("id"), body: input.body, createdAt: now() }, { repository, createId: id });
+    const result = await consultationAnswerEdit(
+      { consultationId: c.req.param("id"), body: input.body, createdAt: now(), markHumanEdit: isWebScreensEnabled(c.env) },
+      { repository, createId: id },
+    );
     if (result.outcome === "invalid_body") return jsonError("invalid_body", 400);
     if (result.outcome === "not_found") return jsonError("not_found", 404);
     if (result.outcome === "already_replied") return jsonError("already_replied", 409);

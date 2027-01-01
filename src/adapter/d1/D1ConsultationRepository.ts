@@ -153,11 +153,12 @@ export class D1ConsultationRepository implements ConsultationRepository, UsageBu
       .first<{ evidence_ids_json: string }>();
     return row?.evidence_ids_json ? (JSON.parse(row.evidence_ids_json) as string[]) : [];
   }
-  async updateAnswerBody(id: string, body: string): Promise<boolean> {
-    const result = await this.db
-      .prepare("UPDATE answers SET body=?,disposition='human_edit' WHERE consultation_id=? AND EXISTS (SELECT 1 FROM consultations WHERE id=? AND status<>'replied')")
-      .bind(body, id, id)
-      .run();
+  async updateAnswerBody(id: string, body: string, markHumanEdit = true): Promise<boolean> {
+    const guard = "EXISTS (SELECT 1 FROM consultations WHERE id=? AND status<>'replied')";
+    const statement = markHumanEdit
+      ? `UPDATE answers SET body=?,disposition='human_edit' WHERE consultation_id=? AND ${guard}`
+      : `UPDATE answers SET body=? WHERE consultation_id=? AND ${guard}`;
+    const result = await this.db.prepare(statement).bind(body, id, id).run();
     return result.meta.changes > 0;
   }
   async findEvidenceByIds(ids: string[]) {

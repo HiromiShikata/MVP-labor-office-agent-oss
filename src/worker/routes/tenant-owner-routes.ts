@@ -6,9 +6,11 @@ import { D1TenantOwnerRepository } from "../../adapter/d1/D1TenantOwnerRepositor
 import { D1TenantRepository } from "../../adapter/d1/D1TenantRepository";
 import { replaceTenantOwner } from "../../domain/usecase/tenant-owner-replace";
 import { currentUser, id, jsonError, now, readJson, userRepository, type WorkerApp } from "../route-helpers";
+import { isWebScreensEnabled } from "../web-screens-flag";
 
 export const registerTenantOwnerRoutes = (app: WorkerApp) => {
-  app.put("/api/tenants/:id/owner", async (c) => {
+  app.put("/api/tenants/:id/owner", async (c, next) => {
+    if (!isWebScreensEnabled(c.env)) return next();
     const actor = currentUser(c);
     if (actor?.role !== "SuperAdmin") return jsonError("forbidden", 403);
     const input = await readJson<{ ownerName?: unknown; ownerEmail?: unknown }>(c.req.raw);

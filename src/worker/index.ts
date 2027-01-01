@@ -249,7 +249,7 @@ app.use("/*", async (c, next) => {
   if (isClientCompanyRoute && requestedClientId && clientCompanyScope.clientId !== null && requestedClientId !== clientCompanyScope.clientId)
     return jsonError("forbidden", 403);
   const scope = routeScope(c.req.method, path);
-  const operation = routeRequirements(c.req.method, path);
+  const operation = routeRequirements(c.req.method, path, isWebScreensEnabled(c.env));
   const protectedMutation =
     ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method) &&
     (/^\/api\/clients(?:\/|$)/.test(path) ||
@@ -535,13 +535,6 @@ app.get("/api/auth/sso/callback", async (c) => {
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/api/notice", (c) => c.json(notice));
 
-// Routes that exist only with the web screens flag on. With the flag off each answers like an unknown route.
-for (const path of ["/api/tenants/:id/owner", "/api/organizations/client-options", "/api/users/assignable-clients"]) {
-  app.use(path, async (c, next) => {
-    if (!isWebScreensEnabled(c.env)) return c.notFound();
-    await next();
-  });
-}
 registerTenantOwnerRoutes(app);
 registerClientOptionRoutes(app);
 registerMeRoutes(app);
@@ -736,7 +729,9 @@ app.get("/api/users", async (c) => {
   const hasTenantVisibility =
     user.role === "Owner" ||
     actorScopes.includes("user-and-role") ||
-    actorOperations.some((grant) => (grant.operation === "user-manage" || grant.operation === "role-manage") && grant.visibility === "tenant");
+    actorOperations.some(
+      (grant) => (grant.operation === "user-manage" || (isWebScreensEnabled(c.env) && grant.operation === "role-manage")) && grant.visibility === "tenant",
+    );
   const visibleUsers = hasTenantVisibility
     ? users
     : (await Promise.all(users.map(async (target) => ((await userVisibleToActor(c, user, target.id)) ? target : null)))).filter(
