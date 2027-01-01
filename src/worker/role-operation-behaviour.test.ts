@@ -296,7 +296,7 @@ describe.each([
 });
 
 describe("GET /api/users by organization-manage", () => {
-  it("lists every tenant user for a tenant organization-manage holder", async () => {
+  it("refuses the user list to a tenant organization-manage holder", async () => {
     const { call } = await seed([grant("organization-manage")]);
     const response = await call("staff-a", "GET", "/api/users");
     const text = await response.text();
