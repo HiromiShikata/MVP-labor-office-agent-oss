@@ -25,7 +25,7 @@ vi.mock("../../domain/usecase/tenant-owner-replace", () => ({
   }),
 }));
 
-const env = { DB: {}, TENANT_AUTH_ENABLED: "true" } as never;
+const env = { DB: {}, TENANT_AUTH_ENABLED: "true", WEB_SCREENS_ENABLED: "true" } as never;
 const request = (actor: string, tenantId: string, body: unknown) =>
   app.request(
     `/api/tenants/${tenantId}/owner`,
