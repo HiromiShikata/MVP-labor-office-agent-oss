@@ -21,7 +21,6 @@ function chatTemplateArgumentsForModel(model: string): { chat_template_kwargs?: 
   return model.startsWith("@cf/google/gemma-4-") ? { chat_template_kwargs: { enable_thinking: false } } : {};
 }
 
-// Builds the single request every Workers AI caller sends. Gemma 4 runs with thinking off so the output budget holds the answer.
 export function workersAiChatRequest(input: { model: string; prompt: WorkersAiChatPrompt; maxOutputTokens: number }): WorkersAiChatRequest {
   return {
     messages: [
@@ -42,7 +41,6 @@ function numberOrUndefined(value: unknown): number | undefined {
   return typeof value === "number" ? value : undefined;
 }
 
-// Reads the text from a chat completion (choices[0].message.content) or from the legacy response field.
 function textOf(record: UnknownRecord): string | undefined {
   const firstChoice = Array.isArray(record.choices) ? asRecord(record.choices[0]) : {};
   const content = asRecord(firstChoice.message).content;

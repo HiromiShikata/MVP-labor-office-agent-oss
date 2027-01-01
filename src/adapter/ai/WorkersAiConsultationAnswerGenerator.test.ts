@@ -5,7 +5,6 @@ import { ModelCallFailure, WorkersAiConsultationAnswerGenerator } from "./Worker
 
 const input = { subject: "休暇", body: "日数は?", evidence: [{ id: "e1", title: "法令", locator: "1", body: "本文" }] satisfies EvidenceForAnswer[] };
 
-// Shape of a chat completion returned by Workers AI for @cf/google/gemma-4-26b-a4b-it with thinking off.
 function recordedGemmaChatCompletion(content: string | null, usage = { prompt_tokens: 42, completion_tokens: 46, neurons: 1.6363636255264282 }) {
   return {
     id: "chatcmpl-recorded",

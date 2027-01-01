@@ -113,7 +113,6 @@ describe("WorkersAiBindingArticleGenerator", () => {
   });
 });
 
-// Shape of a chat completion returned by Workers AI for @cf/google/gemma-4-26b-a4b-it with thinking off.
 function recordedGemmaChatCompletion(content: string | null, usage: { prompt_tokens: number; completion_tokens: number }) {
   return {
     id: "chatcmpl-recorded",
