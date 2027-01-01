@@ -310,6 +310,25 @@ describe("GET /api/users by organization-manage", () => {
   });
 });
 
+describe("GET /api/users refuses organization management without user management", () => {
+  it.each([
+    ["a tenant organization-manage holder", "operation"],
+    ["a holder of the legacy organization scope", "scope"],
+  ] as const)("refuses %s with 403 and no user list", async (_name, kind) => {
+    const { call, createRole, run } = await seed(kind === "operation" ? [grant("organization-manage")] : []);
+    if (kind === "scope") {
+      const roleId = await createRole("Legacy organization scope role", []);
+      run("INSERT INTO role_scopes(role_id,scope) VALUES (?,?)", roleId, "organization");
+      expect((await call("owner-a", "PUT", "/api/users/staff-a/roles", { roleIds: [roleId] })).status).toBe(200);
+    }
+    const response = await call("staff-a", "GET", "/api/users");
+    const text = await response.text();
+    expect(response.status).toBe(403);
+    expect(text).not.toMatch(/"email"\s*:/);
+    expect(text).not.toContain("@example.com");
+  });
+});
+
 describe("GET /api/users by a viewable-organizations role-manage holder", () => {
   it("lists only the users of the viewable organizations, so the holder can pick an assignee", async () => {
     const { call } = await seed([viewable("role-manage")]);

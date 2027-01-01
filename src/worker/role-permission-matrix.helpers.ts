@@ -760,7 +760,7 @@ export const matrixRows: MatrixRow[] = [
     method: "GET",
     path: "/api/users",
     success: 200,
-    allow: { ...matrixB("user-manage"), ...matrixT("organization-manage"), ...matrixB("role-manage") },
+    allow: { ...matrixB("user-manage"), ...matrixB("role-manage") },
     owner: true,
     superAdmin: false,
     outOfRange: { path: "/api/users" },
