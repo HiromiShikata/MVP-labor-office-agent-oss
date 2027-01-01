@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
 import { ConsoleUnexpectedSubscriptionNotifier } from "../adapter/console/ConsoleUnexpectedSubscriptionNotifier";
 import { WebCryptoPasswordHasher } from "../adapter/crypto/WebCryptoPasswordHasher";
 import { WebCryptoSecretBox } from "../adapter/crypto/WebCryptoSecretBox";
@@ -6,6 +7,7 @@ import { WebCryptoSsoLoginSecretGenerator } from "../adapter/crypto/WebCryptoSso
 import { WebCryptoStripeSignatureVerifier } from "../adapter/crypto/WebCryptoStripeSignatureVerifier";
 import { D1AuditEventRepository } from "../adapter/d1/D1AuditEventRepository";
 import { D1ClientRepository } from "../adapter/d1/D1ClientRepository";
+import { D1OperatorErrorEventRepository } from "../adapter/d1/D1OperatorErrorEventRepository";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
 import { D1StripeCheckoutAttemptRepository } from "../adapter/d1/D1StripeCheckoutAttemptRepository";
@@ -18,7 +20,13 @@ import { D1TenantSsoConnectionRepository } from "../adapter/d1/D1TenantSsoConnec
 import { D1TenantSsoLoginAttemptRepository } from "../adapter/d1/D1TenantSsoLoginAttemptRepository";
 import { D1UserClientRepository } from "../adapter/d1/D1UserClientRepository";
 import { FetchOidcClient } from "../adapter/oidc/FetchOidcClient";
+import { createSesMailSenderFromEnv } from "../adapter/ses/createSesMailSenderFromEnv";
 import { FetchStripeClient } from "../adapter/stripe/FetchStripeClient";
+import type { OperatorErrorNotificationDeps } from "../domain/error-notification/operator-error-notification-deps";
+import { recordHttpErrorEvent } from "../domain/error-notification/record-http-error-event";
+import { runScheduledWithOperatorNotice } from "../domain/error-notification/run-scheduled-with-operator-notice";
+import { sendDailyOperatorDigest } from "../domain/error-notification/send-daily-operator-digest";
+import { MailConfigurationError } from "../domain/mail/mail-sender";
 import { checkPermissionScope } from "../domain/role/check-permission-scope";
 import { checkPermissionScopes } from "../domain/role/check-permission-scopes";
 import { checkRoleOperation } from "../domain/role/check-role-operation";
@@ -50,6 +58,7 @@ import { isClientCompanyUserRouteAllowed } from "../domain/user/client-company-u
 import type { User } from "../domain/user/user";
 import { clientImportHandler } from "./client-import-handler";
 import { credentialAttemptRejection, type RateLimitBinding } from "./credential-attempt-limit";
+import { operatorErrorRouteKind } from "./operator-error-route-kind";
 import { organizationCreateHandler, organizationFindHandler, organizationListHandler, organizationUpdateHandler } from "./organization-handlers";
 import { organizationImportHandler } from "./organization-import-handler";
 import { requestBodySizeRejection } from "./request-body-limit";
@@ -108,6 +117,27 @@ const routePattern = (method: string, path: string) => {
 };
 
 const app: WorkerApp = new Hono<WorkerContext>();
+const operatorErrorNotificationDeps = (environment: Env): OperatorErrorNotificationDeps => ({
+  enabled: isTenantAuthEnabled(environment),
+  eventRepository: new D1OperatorErrorEventRepository(environment.DB),
+  loadMailConfig: () => {
+    if (!environment.OPERATOR_NOTIFICATION_ADDRESS) {
+      throw new MailConfigurationError("Missing mail configuration: OPERATOR_NOTIFICATION_ADDRESS");
+    }
+    return { sender: createSesMailSenderFromEnv(environment), operatorAddress: environment.OPERATOR_NOTIFICATION_ADDRESS };
+  },
+  now: () => new Date(),
+  newId: id,
+});
+app.onError(async (error, c) => {
+  if (error instanceof HTTPException) {
+    if (error.status >= 500) await recordHttpErrorEvent(operatorErrorNotificationDeps(c.env), { error, routePath: operatorErrorRouteKind(c) });
+    return error.getResponse();
+  }
+  console.error(error);
+  await recordHttpErrorEvent(operatorErrorNotificationDeps(c.env), { error, routePath: operatorErrorRouteKind(c) });
+  return c.text("Internal Server Error", 500);
+});
 const clientCompanyScopeOf = async (env: Env, user: User): Promise<ClientCompanyUserScope | null> =>
   user.role !== "Owner" && user.role !== "SuperAdmin"
     ? resolveClientCompanyUserScope(await new D1OrganizationRepository(env.DB).listMembershipsForUser(user.id))
@@ -865,11 +895,21 @@ app.post("/api/eval/judge", async (c) => {
 });
 type TypedResponse = Omit<Response, "json"> & { json(): Promise<{ disposition?: string } & Record<string, unknown>> };
 const worker = Object.assign(app, {
-  scheduled: async (_event: ScheduledEvent, environment: Env) => {
-    await sweepDeletableTenantData(
-      { now: new Date().toISOString(), enabled: isTenantAuthEnabled(environment) },
-      { tenantDataRepository: new D1TenantDataRepository(environment.DB) },
-    );
+  scheduled: async (event: ScheduledEvent, environment: Env) => {
+    const deps = operatorErrorNotificationDeps(environment);
+    try {
+      await runScheduledWithOperatorNotice(deps, {
+        cron: event.cron,
+        run: async () => {
+          await sweepDeletableTenantData(
+            { now: new Date().toISOString(), enabled: isTenantAuthEnabled(environment) },
+            { tenantDataRepository: new D1TenantDataRepository(environment.DB) },
+          );
+        },
+      });
+    } finally {
+      await sendDailyOperatorDigest(deps);
+    }
   },
 });
 export default worker as unknown as {

@@ -33,6 +33,11 @@ export type Env = {
   ASSETS: Fetcher;
   TENANT_AUTH_ENABLED?: string;
   SSO_SECRET_KEY?: string;
+  SES_REGION?: string;
+  SES_ACCESS_KEY_ID?: string;
+  SES_SECRET_ACCESS_KEY?: string;
+  MAIL_FROM_ADDRESS?: string;
+  OPERATOR_NOTIFICATION_ADDRESS?: string;
   CREDENTIAL_ATTEMPT_LIMIT?: string;
   LOGIN_PAIR_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   LOGIN_IP_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
