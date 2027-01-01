@@ -350,7 +350,9 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
     it("returns the approved answer body with its citation list to a client-company user and to the office", async () => {
       const { db, database } = await seed();
       database
-        .prepare("INSERT INTO evidence(id,kind,title,locator,source_url,source_version,effective_from,effective_to,fetched_at,body) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .prepare(
+          "INSERT INTO evidence(id,kind,title,locator,source_url,source_version,effective_from,effective_to,fetched_at,body) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        )
         .run("evidence-c1-34-1", "law", "労働基準法", "第34条", "https://laws.e-gov.go.jp/law/322AC0000000049", "v1", null, null, now, "休憩の本文");
       database.prepare("UPDATE consultations SET disposition=?, status=? WHERE id=?").run("needs_review", "replied", "consultation-c1");
       database
@@ -430,8 +432,8 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
       const cookie = await loginCookie(db, clientUserEmail);
       const response = await request(db, cookie, "GET", "/api/consultations/consultation-c1");
       expect(response.status).toBe(200);
-      const body = (await response.json()) as { consultation: { answer?: string } };
-      if (approvedBy) expect(body.consultation.answer).toBe(expectedAnswer);
+      const body = (await response.json()) as { consultation: { answer?: { body: string; citations: unknown[] } } };
+      if (approvedBy) expect(body.consultation.answer).toMatchObject({ body: expectedAnswer, citations: expect.any(Array) });
       else expect(JSON.stringify(body)).not.toContain("Private answer");
     });
 

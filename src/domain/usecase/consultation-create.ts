@@ -5,6 +5,7 @@ import { CONSULTATION_MAX_INPUT_TOKENS, WORKERS_AI_CONSULTATION_MODEL } from "..
 import { CURRENT_NOTICE_VERSION } from "../consent/notice-version";
 import type { ArticleProposal } from "../consultation/article-proposal";
 import { buildArticleProposalPrompt } from "../consultation/article-proposal";
+import { citeAnswerEvidence } from "../consultation/cite-answer-evidence";
 import type { ConsultationAnswer, ConsultationAnswerGenerator } from "../consultation/consultation-answer-generator";
 import { buildConsultationAnswerPrompt } from "../consultation/consultation-answer-prompt";
 import { consultationEvidenceQuery } from "../consultation/consultation-evidence-query";
@@ -205,6 +206,11 @@ export async function consultationCreate(
     const gate = judgeModelEvaluationGate({ model: answer.model ?? ports.generator.model ?? null, record: ports.modelEvaluationRecord ?? {} });
     if (gate.reason) reasons.push(gate.reason);
   }
+  const citedAnswer = citeAnswerEvidence({
+    body: answer.body,
+    citedEvidenceIds: answer.citedEvidenceIds,
+    evidenceIds: evidence.map((item) => item.id),
+  });
   const uniqueReasons = [...new Set(reasons)];
   const disposition = uniqueReasons.length ? "needs_review" : judgedDisposition;
   await ports.repository.create({
@@ -222,7 +228,7 @@ export async function consultationCreate(
   await ports.repository.createAnswer({
     id: ports.createId(),
     consultationId,
-    body: answer.body,
+    body: citedAnswer.body,
     confidence: answer.confidence,
     disposition,
     reasons: uniqueReasons,
@@ -231,7 +237,7 @@ export async function consultationCreate(
   await ports.repository.createAgentRun({
     id: ports.createId(),
     consultationId,
-    evidenceIds: answer.citedEvidenceIds,
+    evidenceIds: citedAnswer.citedEvidenceIds,
     confidence: answer.confidence,
     decision: disposition,
     model: answer.model ?? WORKERS_AI_CONSULTATION_MODEL,
@@ -243,10 +249,11 @@ export async function consultationCreate(
     disposition,
     reasons: uniqueReasons,
     dailyUsageAbove99Percent,
-    answer: { body: answer.body, confidence: answer.confidence, evidenceIds: answer.citedEvidenceIds },
+    answer: { body: citedAnswer.body, confidence: answer.confidence, evidenceIds: citedAnswer.citedEvidenceIds },
     evidenceIds: evidence.map((item) => item.id),
-    citations: evidence
-      .filter((item) => answer.citedEvidenceIds.includes(item.id))
+    citations: citedAnswer.citedEvidenceIds
+      .map((evidenceId) => evidence.find((item) => item.id === evidenceId))
+      .filter((item) => item !== undefined)
       .map((item) => ({
         evidenceId: item.id,
         title: item.title,
