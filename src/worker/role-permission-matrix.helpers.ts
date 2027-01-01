@@ -46,7 +46,18 @@ const createD1Database = (database: SqliteDatabase): D1LikeDatabase => {
     },
   };
 };
-export const env = (db: D1LikeDatabase) => ({ DB: db, TENANT_AUTH_ENABLED: "true", SSO_SECRET_KEY: btoa("0123456789abcdef".repeat(2)) }) as never;
+export const env = (db: D1LikeDatabase) =>
+  ({
+    DB: db,
+    TENANT_AUTH_ENABLED: "true",
+    TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+    TWO_FACTOR_ISSUER: "Labor Office",
+    LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+    LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    SSO_SECRET_KEY: btoa("0123456789abcdef".repeat(2)),
+  }) as never;
 export const request = (db: D1LikeDatabase, cookie: string, path: string, method: string, body?: unknown) =>
   app.request(
     path,
@@ -976,6 +987,12 @@ export const matrixPublicRoutes = new Set([
   "GET /health",
   "GET /api/notice",
   "POST /api/auth/login",
+  "GET /api/two-factor",
+  "POST /api/two-factor/enrollment",
+  "POST /api/two-factor/enrollment/confirm",
+  "POST /api/auth/login/two-factor",
+  "POST /api/two-factor/recovery-codes",
+  "POST /api/two-factor/disable",
   "POST /api/auth/logout",
   "GET /api/auth/sso/start",
   "GET /api/auth/sso/callback",

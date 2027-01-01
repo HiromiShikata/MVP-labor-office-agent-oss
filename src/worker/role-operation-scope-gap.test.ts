@@ -45,7 +45,18 @@ const makeD1 = (database: Sqlite): D1 => ({
   },
 });
 
-const env = (db: D1) => ({ DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" }) as never;
+const env = (db: D1) =>
+  ({
+    DB: db,
+    TENANT_AUTH_ENABLED: "true",
+    TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+    TWO_FACTOR_ISSUER: "Labor Office",
+    LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+    LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+  }) as never;
 const request = (db: D1, cookie: string, path: string, method: string, body?: unknown) =>
   app.request(
     path,
