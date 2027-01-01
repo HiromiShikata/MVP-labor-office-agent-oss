@@ -67,7 +67,7 @@ const seedDatabase = async () => {
   database
     .prepare("INSERT INTO clients(id,name,prefecture,municipality,industry,employee_band,created_at) VALUES (?,?,?,?,?,?,?)")
     .run("client-a", "Client A", "千葉県", "勝浦市", "食品", "1-10", now);
-  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v3", "office", now);
+  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v4", "office", now);
   return createD1Database(database);
 };
 
@@ -106,10 +106,11 @@ describe("resignation registration saves a loss draft and its deadline", () => {
     expect(body.deadlineOn).toBe(deadlineOn);
 
     const draft = await db
-      .prepare("SELECT payload_json,status FROM application_drafts WHERE procedure_case_id=?")
+      .prepare("SELECT payload_json,status,schema_version FROM application_drafts WHERE procedure_case_id=?")
       .bind(body.procedureCaseId)
-      .first<{ payload_json: string; status: string }>();
+      .first<{ payload_json: string; status: string; schema_version: string }>();
     expect(draft?.status).toBe("drafted");
+    expect(draft?.schema_version).toBe("shaho-loss-v1");
     expect(JSON.parse(draft?.payload_json ?? "{}")).toEqual({ ...employee, leaveDate, lossDate });
     expect((await deadlineRows(db, body.procedureCaseId)).results).toEqual([{ due_on: deadlineOn }]);
 
