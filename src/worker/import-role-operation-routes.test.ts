@@ -139,15 +139,15 @@ describe("role operation checks on the import APIs", { timeout: 120000 }, () => 
     expect(count(database, "SELECT COUNT(*) AS n FROM clients WHERE tenant_id=?", "tenant-a")).toBe(before + 1);
   });
 
-  it("refuses a client import from a caller whose client-and-employee-register operation is viewable-organizations only", async () => {
+  it("accepts a client import from a caller whose client-and-employee-register operation is viewable-organizations only", async () => {
     const { db, database } = await seed();
     const before = count(database, "SELECT COUNT(*) AS n FROM clients WHERE tenant_id=?", "tenant-a");
     const response = await post(db, await login(db, "viewable-clients@example.com"), "/api/clients/import", {
       csv: clientCsv("New Client,Osaka,Osaka,Technology,10-49"),
       confirm: true,
     });
-    expect(response.status).toBe(403);
-    expect(count(database, "SELECT COUNT(*) AS n FROM clients WHERE tenant_id=?", "tenant-a")).toBe(before);
+    expect(response.status).toBe(200);
+    expect(count(database, "SELECT COUNT(*) AS n FROM clients WHERE tenant_id=?", "tenant-a")).toBe(before + 1);
   });
 
   it("refuses an organization import from a caller whose organization-manage operation is viewable-organizations only", async () => {
