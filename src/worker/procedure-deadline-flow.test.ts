@@ -67,7 +67,7 @@ const seedDatabase = async () => {
   database
     .prepare("INSERT INTO clients(id,name,prefecture,municipality,industry,employee_band,created_at) VALUES (?,?,?,?,?,?,?)")
     .run("client-a", "Client A", "千葉県", "勝浦市", "食品", "1-10", now);
-  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v4", "office", now);
+  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v3", "office", now);
   return createD1Database(database);
 };
 

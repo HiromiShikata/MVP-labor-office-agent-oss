@@ -59,7 +59,7 @@ const seedDatabase = () => {
   database
     .prepare("INSERT INTO clients(id,name,prefecture,municipality,industry,employee_band,created_at,tenant_id) VALUES (?,?,?,?,?,?,?,?)")
     .run("client-a", "Client A", "千葉県", "勝浦市", "食品", "1-10", now, "tenant-a");
-  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v4", "office", now);
+  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v3", "office", now);
   database
     .prepare("INSERT INTO users(id,tenant_id,email,password_hash,role,created_at) VALUES (?,?,?,?,?,?)")
     .run("owner-a", "tenant-a", "owner@example.com", passwordHash, "Owner", now);

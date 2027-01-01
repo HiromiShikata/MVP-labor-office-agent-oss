@@ -158,7 +158,7 @@ const seed = async () => {
     .run(seededConsultationId, "client-a", "Question", "needs_review", now, now, "answer", "[]");
   database
     .prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?),(?,?,?,?)")
-    .run("client-a", "v4", "target-view", now, "client-b", "v4", "target-hidden", now);
+    .run("client-a", "v3", "target-view", now, "client-b", "v3", "target-hidden", now);
   database
     .prepare("INSERT INTO organizations(id,tenant_id,kind,name,client_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)")
     .run("org-cross", "tenant-b", "department", "Cross", null, now, now);
@@ -273,14 +273,14 @@ describe("role operation scope routes", { timeout: 120000 }, () => {
         operation: "client-and-employee-register",
         path: "/api/consents",
         nonViewablePath: "/api/consents",
-        nonViewableBody: { clientId: "client-b", noticeVersion: "v4", consentedBy: "target-view" },
+        nonViewableBody: { clientId: "client-b", noticeVersion: "v3", consentedBy: "target-view" },
         crossTenantPath: "/api/consents",
-        crossTenantBody: { clientId: "client-a", noticeVersion: "v4", consentedBy: "target-view" },
+        crossTenantBody: { clientId: "client-a", noticeVersion: "v3", consentedBy: "target-view" },
         method: "POST",
         allowedStatus: 201,
         deniedStatus: 403,
         crossTenantDeniedStatus: 403,
-        body: { clientId: "client-a", noticeVersion: "v4", consentedBy: "target-view" },
+        body: { clientId: "client-a", noticeVersion: "v3", consentedBy: "target-view" },
         route: true,
       },
       {
