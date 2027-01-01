@@ -82,6 +82,13 @@ describe("procedureDraftEdit", () => {
       expected: { ok: false, error: "unsupported_monthly_remuneration" },
     },
     {
+      name: "an employee prefecture that the premium table does not cover",
+      body: { ...validBody, prefecture: "架空県" },
+      procedureStatus: "drafted",
+      draftStatus: "drafted",
+      expected: { ok: false, error: "unsupported_prefecture", prefecture: "架空県" },
+    },
+    {
       name: "a hire date that is not a date",
       body: { ...validBody, hiredOn: "not-a-date" },
       procedureStatus: "drafted",
