@@ -74,7 +74,7 @@ beforeAll(async () => {
   const database = new DatabaseSync(":memory:");
   const { image, passwordHash } = migratedTemplate();
   database.deserialize(image);
-  env = { DB: makeD1(database), TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never;
+  env = { DB: makeD1(database), TENANT_AUTH_ENABLED: "true", WEB_SCREENS_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never;
   const run = (sql: string, ...values: unknown[]) => database.prepare(sql).run(...values);
   for (const tenant of ["tenant-a", "tenant-b", "tenant-c"]) run("INSERT INTO tenants(id,name,created_at) VALUES (?,?,?)", tenant, tenant, now);
   for (const [id, tenant, role] of [

@@ -51,6 +51,7 @@ export const env = (db: D1LikeDatabase) =>
   ({
     DB: db,
     TENANT_AUTH_ENABLED: "true",
+    WEB_SCREENS_ENABLED: "true",
     SSO_SECRET_KEY: btoa("0123456789abcdef".repeat(2)),
     PRODUCT_NAME: "Matrix product",
     PRICE_MONTHLY_TAX_INCLUDED_YEN: "1100",

@@ -56,7 +56,7 @@ const db = {
     }),
   }),
 };
-const env = { DB: db, TENANT_AUTH_ENABLED: "true" } as never;
+const env = { DB: db, TENANT_AUTH_ENABLED: "true", WEB_SCREENS_ENABLED: "true" } as never;
 const request = (path: string, id: string) => app.request(path, { headers: { cookie: `__Host-session=${id}` } }, env);
 
 describe("client option routes", () => {

@@ -240,9 +240,9 @@ describe("tenant create and list without and with ownerName", () => {
     const { call } = scenario(flagOff);
     const response = await call("admin", "POST", "/api/tenants", { name: "Gamma", ownerName: "Taro", ownerEmail: "taro@example.com" });
     expect(response.status).toBe(201);
-    const body = (await response.json()) as { tenant: Record<string, unknown>; owner: { email: string; role: string }; initialPassword: string };
+    const body = (await response.json()) as { tenant: Record<string, unknown>; owner: { id: string; email: string }; initialPassword: string };
     expect(Object.keys(body.tenant).sort()).toEqual(["createdAt", "id", "name", "ownerEmail"]);
-    expect(body).toMatchObject({ tenant: { name: "Gamma", ownerEmail: "taro@example.com" }, owner: { email: "taro@example.com", role: "Owner" } });
+    expect(body).toMatchObject({ tenant: { name: "Gamma", ownerEmail: "taro@example.com" }, owner: { id: expect.any(String), email: "taro@example.com" } });
     expect(typeof body.initialPassword).toBe("string");
     const created = (await (await call("admin", "GET", "/api/tenants")).json()) as { tenants: Array<Record<string, unknown>> };
     expect(created.tenants.some((tenant) => "ownerName" in tenant)).toBe(false);

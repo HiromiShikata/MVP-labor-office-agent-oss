@@ -1468,6 +1468,7 @@ describe("worker budget and judge", () => {
             return {};
           },
         },
+        WEB_SCREENS_ENABLED: "true",
         BASIC_AUTH_USERNAME: "office",
         BASIC_AUTH_PASSWORD: "secret",
       },

@@ -88,7 +88,7 @@ const seed = async (staffGrants: readonly RoleOperationGrant[]) => {
   run("INSERT INTO organization_memberships(user_id,organization_id) VALUES (?,?),(?,?),(?,?)", "staff-a", "org-a", "inside", "org-a", "outside", "org-b");
   run("INSERT INTO organization_view_grants(user_id,organization_id) VALUES (?,?)", "staff-a", "org-a");
 
-  const env = { DB: makeD1(database), TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never;
+  const env = { DB: makeD1(database), TENANT_AUTH_ENABLED: "true", WEB_SCREENS_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never;
   const login = async (id: string) => {
     const response = await app.request(
       "/api/auth/login",
