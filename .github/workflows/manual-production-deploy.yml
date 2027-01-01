@@ -132,8 +132,9 @@ jobs:
           TENANT_AUTH_ENABLED: ${{ steps.settings.outputs.tenant_auth_enabled }}
           CUSTOM_ROUTE: ${{ steps.settings.outputs.custom_route }}
           VITE_WEB_SCREENS_ENABLED: "${{ inputs.web_screens_enabled }}"
+          WEB_SCREENS_ENABLED: "${{ inputs.web_screens_enabled }}"
         run: |
-          deploy_args=(--var "TENANT_AUTH_ENABLED:${TENANT_AUTH_ENABLED}")
+          deploy_args=(--var "TENANT_AUTH_ENABLED:${TENANT_AUTH_ENABLED}" --var "WEB_SCREENS_ENABLED:${WEB_SCREENS_ENABLED}")
           if [ -n "$CUSTOM_ROUTE" ]; then deploy_args+=(--domains "$CUSTOM_ROUTE"); fi
           npx wrangler deploy "${deploy_args[@]}" > deploy-output.txt
       - name: Resolve health URL

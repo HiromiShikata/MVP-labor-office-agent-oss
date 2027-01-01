@@ -32,6 +32,7 @@ export type Env = {
   CLIENT_CREDENTIALS?: string;
   ASSETS: Fetcher;
   TENANT_AUTH_ENABLED?: string;
+  WEB_SCREENS_ENABLED?: string;
   SSO_SECRET_KEY?: string;
   SES_REGION?: string;
   SES_ACCESS_KEY_ID?: string;
@@ -356,6 +357,7 @@ const ROLE_OPERATION_ROUTE_TABLE: readonly {
   {
     requirements: [
       { operation: "user-manage", visibility: "viewable-organizations" },
+      { operation: "role-manage", visibility: "viewable-organizations" },
       { operation: "role-manage", visibility: "tenant" },
       { operation: "organization-manage", visibility: "tenant" },
     ],

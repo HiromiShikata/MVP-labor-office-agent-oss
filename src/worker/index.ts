@@ -209,7 +209,7 @@ app.use("/*", async (c, next) => {
       await next();
       return;
     }
-    if (!path.startsWith("/api/") && c.req.method === "GET") {
+    if (!path.startsWith("/api/") && c.req.method === "GET" && c.env.WEB_SCREENS_ENABLED === "true") {
       c.set("user", null);
       c.set("clientCompanyScope", null);
       return c.env.ASSETS.fetch(c.req.raw);
