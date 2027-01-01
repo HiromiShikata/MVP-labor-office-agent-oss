@@ -19,8 +19,17 @@ const POSITIVE_INTEGER_SETTING_NAMES: readonly string[] = [
   "LOGIN_THROTTLE_LOCK_SECONDS",
 ];
 
+const decodesToBytes = (value: string, byteLength: number): boolean => {
+  try {
+    return atob(value).length === byteLength;
+  } catch {
+    return false;
+  }
+};
+
 const isUsableValue = (name: string, value: string | undefined): boolean => {
   if (!value) return false;
+  if (name === "TWO_FACTOR_SECRET_KEY") return decodesToBytes(value, 32);
   return !POSITIVE_INTEGER_SETTING_NAMES.includes(name) || /^[1-9][0-9]*$/.test(value);
 };
 

@@ -2,7 +2,12 @@ import { describe, expect, it } from "vitest";
 import { findMissingRequiredSecrets, PAID_FEATURE_SECRET_NAMES } from "./missing-secrets";
 
 const configuredValues = (): Record<string, string> =>
-  Object.fromEntries(PAID_FEATURE_SECRET_NAMES.map((name) => [name, name.startsWith("LOGIN_THROTTLE_") ? "5" : "configured"]));
+  Object.fromEntries(
+    PAID_FEATURE_SECRET_NAMES.map((name) => [
+      name,
+      name === "TWO_FACTOR_SECRET_KEY" ? btoa("12345678901234567890123456789012") : name.startsWith("LOGIN_THROTTLE_") ? "5" : "configured",
+    ]),
+  );
 
 describe("findMissingRequiredSecrets", () => {
   it("reports no secrets when tenant authentication is off", () => {
@@ -36,6 +41,15 @@ describe("findMissingRequiredSecrets", () => {
         values: { ...configuredValues(), LOGIN_THROTTLE_IP_MAX_FAILURES: "0", LOGIN_THROTTLE_WINDOW_SECONDS: "1.5" },
       }),
     ).toEqual(["LOGIN_THROTTLE_IP_MAX_FAILURES", "LOGIN_THROTTLE_WINDOW_SECONDS"]);
+  });
+
+  it("reports a two-factor secret key that does not decode to 32 bytes", () => {
+    expect(
+      findMissingRequiredSecrets({
+        tenantAuthEnabled: true,
+        values: { ...configuredValues(), TWO_FACTOR_SECRET_KEY: btoa("1234567890123456") },
+      }),
+    ).toEqual(["TWO_FACTOR_SECRET_KEY"]);
   });
 
   it("does not report missing basic auth credentials", () => {
