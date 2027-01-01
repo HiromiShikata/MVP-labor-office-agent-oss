@@ -1,6 +1,7 @@
 export type EvidenceForAnswer = { id: string; title: string; locator: string | null; sourceUrl?: string; body: string };
 export type ConsultationAnswer = {
   body: string;
+  topic?: string;
   confidence: number;
   citedEvidenceIds: string[];
   hasContradiction: boolean;

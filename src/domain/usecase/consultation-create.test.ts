@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { convertTokensToNeurons, WORKERS_AI_FREE_DAILY_NEURONS } from "../ai/ai-daily-budget";
 import { promptInputTokenBound } from "../ai/workers-ai-call-reservation";
 import { CONSULTATION_MAX_INPUT_TOKENS, CONSULTATION_MAX_OUTPUT_TOKENS, WORKERS_AI_CONSULTATION_MODEL } from "../ai/workers-ai-consultation-model";
+import { CURRENT_NOTICE_VERSION } from "../consent/notice-version";
 import type { ConsultationAnswer } from "../consultation/consultation-answer-generator";
 import { buildConsultationAnswerPrompt } from "../consultation/consultation-answer-prompt";
 import type { ConsultationCreatePorts } from "./consultation-create";
@@ -74,12 +75,15 @@ function ports(overrides: Partial<ConsultationCreatePorts> = {}) {
     repository,
     evidence,
     budget: memoryBudget().budget,
-    consent: { findLatest: vi.fn().mockResolvedValue({ clientId: "c1", noticeVersion: "v1", consentedBy: "user", consentedAt: "now" }), save: vi.fn() },
+    consent: {
+      findLatest: vi.fn().mockResolvedValue({ clientId: "c1", noticeVersion: CURRENT_NOTICE_VERSION, consentedBy: "user", consentedAt: "now" }),
+      save: vi.fn(),
+    },
     generator: { model: WORKERS_AI_CONSULTATION_MODEL, generate: vi.fn().mockResolvedValue(answer) },
     modelEvaluationRecord: { [WORKERS_AI_CONSULTATION_MODEL]: "passed" },
     createId: vi.fn().mockReturnValueOnce("consultation").mockReturnValue("generated"),
     timestamp: vi.fn().mockReturnValue("2026-12-20T00:00:00Z"),
-    noticeVersion: "v1",
+    noticeVersion: CURRENT_NOTICE_VERSION,
     ...overrides,
   } as ConsultationCreatePorts & {
     generator: { model?: string; generate: ReturnType<typeof vi.fn> };
@@ -91,6 +95,31 @@ function ports(overrides: Partial<ConsultationCreatePorts> = {}) {
 const input = { clientId: "c1", subject: "相談", body: "本文" };
 
 describe("consultationCreate", () => {
+  it("retrieves evidence from proposed articles when an article proposer is configured", async () => {
+    const taskPorts = ports({
+      articleProposer: { propose: vi.fn().mockResolvedValue({ articles: [{ lawTitle: "労働基準法", locator: "第1条" }], inputTokens: 1, outputTokens: 1 }) },
+    });
+    taskPorts.evidence.findEvidenceByArticles.mockResolvedValue([
+      { id: "article-evidence", title: "労働基準法", locator: "第1条", sourceUrl: "url", body: "本文" },
+    ]);
+
+    await consultationCreate(input, taskPorts);
+
+    expect(taskPorts.evidence.findEvidenceByArticles).toHaveBeenCalledWith([{ lawTitle: "労働基準法", locator: "第1条" }]);
+  });
+  it("rejects every non-current notice version even if the configured version matches it", async () => {
+    for (const version of ["v1", "v2", "v4", ""]) {
+      const taskPorts = ports({
+        noticeVersion: version,
+        consent: { findLatest: vi.fn().mockResolvedValue({ clientId: "c1", noticeVersion: version, consentedBy: "user", consentedAt: "now" }), save: vi.fn() },
+      });
+      const result = await consultationCreate(input, taskPorts);
+      expect(result, version).toEqual({ outcome: "consent_required" });
+      expect(taskPorts.repository.create).not.toHaveBeenCalled();
+      expect(taskPorts.evidence.search).not.toHaveBeenCalled();
+    }
+  });
+
   it("requires consent before searching evidence or generating an answer", async () => {
     const evidence: ConsultationCreatePorts["evidence"] = { search: vi.fn(), findByIds: vi.fn(), findEvidenceByArticles: vi.fn() };
     const generator: ConsultationCreatePorts["generator"] = { generate: vi.fn() };
@@ -226,6 +255,14 @@ describe("consultationCreate", () => {
   });
 
   it("reports a stop below 99 percent of the free allowance as not above 99 percent", async () => {
+    const longInput = { clientId: "c1", subject: "相談", body: "本文" };
+    const { budget } = memoryBudget(9800);
+    budget.reserveNeurons = vi.fn(async () => false);
+    const result = await consultationCreate(longInput, ports({ budget }));
+    expect(result).toMatchObject({ outcome: "created", reasons: ["ai_budget_exhausted"], dailyUsageAbove99Percent: false });
+  });
+
+  it("reports a rejected reservation below 99 percent of the free allowance as not above 99 percent", async () => {
     const { budget } = memoryBudget(9800);
     budget.reserveNeurons = vi.fn(async () => false);
     const result = await consultationCreate(input, ports({ budget }));

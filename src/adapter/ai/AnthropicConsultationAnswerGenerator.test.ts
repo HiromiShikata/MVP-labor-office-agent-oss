@@ -11,7 +11,7 @@ describe("AnthropicConsultationAnswerGenerator", () => {
 
   it("sends the prompt and maps answer usage", async () => {
     const create = vi.fn().mockResolvedValue({
-      content: [{ type: "text", text: JSON.stringify({ body: "回答", confidence: 0.8, citedEvidenceIds: [] }) }],
+      content: [{ type: "text", text: JSON.stringify({ body: "回答", topic: "賃金", confidence: 0.8, citedEvidenceIds: [] }) }],
       usage: { input_tokens: 300, output_tokens: 90 },
     });
     const generator = new AnthropicConsultationAnswerGenerator("key", "claude-haiku-5-5", { messages: { create } });
@@ -22,7 +22,7 @@ describe("AnthropicConsultationAnswerGenerator", () => {
     expect(params.max_tokens).toBe(CONSULTATION_MAX_OUTPUT_TOKENS);
     expect(params.system).toEqual(expect.any(String));
     expect(params.messages).toEqual([{ role: "user", content: expect.any(String) }]);
-    expect(answer).toMatchObject({ model: "claude-haiku-5-5", inputTokens: 300, outputTokens: 90 });
+    expect(answer).toMatchObject({ model: "claude-haiku-5-5", topic: "賃金", inputTokens: 300, outputTokens: 90 });
   });
 
   it("uses an empty JSON object when no text block exists", async () => {

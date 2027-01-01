@@ -313,6 +313,14 @@ jobs:
           else
             npm test
           fi
+      - name: Install Playwright Chromium
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        run: npx playwright install --with-deps chromium
+      - name: Run e2e tests
+        if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
+        run: npm run e2e
+        env:
+          VITEST_MAX_WORKERS: 2
       - if: ${{ github.event_name != 'pull_request' || steps.scope.outputs.code == 'true' }}
         run: npx wrangler deploy --dry-run --outdir dist
       - name: Fail when a pull request check failed

@@ -1,0 +1,15 @@
+export function PortalConsentFieldView({ notice }: { notice: { purpose: string; retention: string } | null }) {
+  if (!notice) return null;
+  return (
+    <div className="mt-3">
+      <div className="rounded-lg border border-slate-300 bg-slate-50 p-3 text-sm">
+        <p>{notice.purpose}</p>
+        <p className="mt-1">{notice.retention}</p>
+      </div>
+      <label className="mt-3 flex items-center gap-2">
+        <input name="consent" type="checkbox" aria-label="利用目的への同意" />
+        利用目的と保存期間に同意する
+      </label>
+    </div>
+  );
+}

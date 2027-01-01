@@ -13,7 +13,7 @@ export class D1GrantCandidateRepository implements GrantCandidateRepository {
     }>();
     return courses.results.map((course) => ({
       id: course.id,
-      courseName: course.course_name,
+      courseName: course.course_name ?? (course as unknown as { name?: string }).name ?? "",
       sourceUrl: course.source_url,
       requirements: requirements.results
         .filter((requirement) => requirement.course_id === course.id)
@@ -63,7 +63,7 @@ export class D1GrantCandidateRepository implements GrantCandidateRepository {
   async listCandidates(clientId: string) {
     const rows = await this.db
       .prepare(
-        "SELECT grant_candidates.id,grant_candidates.client_id,grant_candidates.course_id,grant_courses.course_name,grant_courses.source_url,grant_candidates.confirmed_requirement_count,grant_candidates.unconfirmed_requirement_count,grant_candidates.basis_json FROM grant_candidates JOIN grant_courses ON grant_courses.id=grant_candidates.course_id WHERE grant_candidates.client_id=? ORDER BY grant_candidates.created_at,grant_candidates.id",
+        "SELECT grant_candidates.id,grant_candidates.client_id,grant_candidates.course_id,grant_courses.course_name,grant_courses.source_url,grant_candidates.confirmed_requirement_count,grant_candidates.unconfirmed_requirement_count,grant_candidates.basis_json,clients.name AS client_name FROM grant_candidates JOIN grant_courses ON grant_courses.id=grant_candidates.course_id JOIN clients ON clients.id=grant_candidates.client_id WHERE grant_candidates.client_id=? ORDER BY grant_candidates.created_at,grant_candidates.id",
       )
       .bind(clientId)
       .all<{
@@ -75,10 +75,12 @@ export class D1GrantCandidateRepository implements GrantCandidateRepository {
         confirmed_requirement_count: number;
         unconfirmed_requirement_count: number;
         basis_json: string;
+        client_name: string;
       }>();
     return rows.results.map((row) => ({
       id: row.id,
       clientId: row.client_id,
+      clientName: row.client_name,
       courseId: row.course_id,
       courseName: row.course_name,
       sourceUrl: row.source_url,

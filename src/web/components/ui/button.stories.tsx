@@ -1,0 +1,8 @@
+import type { Meta, StoryObj } from "@storybook/react-vite";
+import { Button } from "./button";
+
+const meta = { component: Button, title: "UI/Button" } satisfies Meta<typeof Button>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+export const Default: Story = { render: () => <Button>実行</Button> };
+export const Outline: Story = { render: () => <Button variant="outline">編集</Button> };

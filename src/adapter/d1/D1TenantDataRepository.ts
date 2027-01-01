@@ -26,6 +26,10 @@ const tenantTableQueries: TenantTableQuery[] = [
     sql: "SELECT employee_events.* FROM employee_events JOIN clients ON clients.id=employee_events.client_id WHERE clients.tenant_id=?",
   },
   { name: "consents", sql: "SELECT consents.* FROM consents JOIN clients ON clients.id=consents.client_id WHERE clients.tenant_id=?" },
+  {
+    name: "procedure_questions",
+    sql: "SELECT procedure_questions.* FROM procedure_questions JOIN procedure_cases ON procedure_cases.id=procedure_questions.procedure_case_id JOIN clients ON clients.id=procedure_cases.client_id WHERE clients.tenant_id=?",
+  },
   { name: "work_rules", sql: "SELECT work_rules.* FROM work_rules JOIN clients ON clients.id=work_rules.client_id WHERE clients.tenant_id=?" },
   { name: "consultations", sql: "SELECT consultations.* FROM consultations JOIN clients ON clients.id=consultations.client_id WHERE clients.tenant_id=?" },
   {
@@ -118,6 +122,7 @@ export class D1TenantDataRepository implements TenantDataRepository {
       "DELETE FROM deadlines WHERE procedure_case_id IN (SELECT id FROM procedure_cases WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?))",
       "DELETE FROM application_drafts WHERE procedure_case_id IN (SELECT id FROM procedure_cases WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?))",
       "DELETE FROM employee_events WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
+      "DELETE FROM procedure_questions WHERE procedure_case_id IN (SELECT id FROM procedure_cases WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?))",
       "DELETE FROM procedure_cases WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
       "DELETE FROM employees WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
       "DELETE FROM work_rules WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
