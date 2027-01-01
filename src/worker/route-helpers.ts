@@ -42,6 +42,11 @@ export type Env = {
   LOGIN_PAIR_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   LOGIN_IP_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   SSO_START_IP_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  PRODUCT_NAME?: string;
+  PRICE_MONTHLY_TAX_INCLUDED_YEN?: string;
+  PRICE_MONTHLY_TAX_EXCLUDED_YEN?: string;
+  AI_ANSWER_MONTHLY_LIMIT?: string;
+  USER_LIMIT?: string;
 };
 
 export type WorkerContext = { Bindings: Env; Variables: { user: User | null; clientCompanyScope: ClientCompanyUserScope | null } };

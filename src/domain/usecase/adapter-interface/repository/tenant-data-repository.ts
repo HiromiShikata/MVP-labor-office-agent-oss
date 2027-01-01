@@ -1,6 +1,11 @@
 import type { TenantContract } from "../../../tenant/tenant-retention";
 
-export type TenantDataExport = { exportedAt: string; tenant: TenantContract; tables: Record<string, Record<string, unknown>[]> };
+export type TenantDataExport = {
+  exportedAt: string;
+  tenant: TenantContract;
+  tables: Record<string, Record<string, unknown>[]>;
+  consents?: Record<string, unknown>[];
+};
 export type TenantDataRepository = {
   findTenantContract(tenantId: string): Promise<TenantContract | null>;
   listTenantIdsWithContractEnded(): Promise<string[]>;

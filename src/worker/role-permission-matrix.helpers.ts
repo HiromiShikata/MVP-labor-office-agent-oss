@@ -57,6 +57,11 @@ export const env = (db: D1LikeDatabase) =>
     LOGIN_THROTTLE_WINDOW_SECONDS: "60",
     LOGIN_THROTTLE_LOCK_SECONDS: "300",
     SSO_SECRET_KEY: btoa("0123456789abcdef".repeat(2)),
+    PRODUCT_NAME: "Matrix product",
+    PRICE_MONTHLY_TAX_INCLUDED_YEN: "1100",
+    PRICE_MONTHLY_TAX_EXCLUDED_YEN: "1000",
+    AI_ANSWER_MONTHLY_LIMIT: "100",
+    USER_LIMIT: "unlimited",
   }) as never;
 export const request = (db: D1LikeDatabase, cookie: string, path: string, method: string, body?: unknown) =>
   app.request(
@@ -360,6 +365,7 @@ export type MatrixRow = {
   owner: boolean;
   superAdmin: boolean;
   anyLoggedInPrincipal?: true;
+  tenantUsersOnly?: true;
   outOfRange?: { path: string; body?: unknown };
   listIds?: { key: "consultations" | "procedures" | "candidates" | "users" | "organizations" | "aiUsageRecords"; ids: string[] };
   me?: boolean;
@@ -923,6 +929,39 @@ export const matrixRows: MatrixRow[] = [
   },
   { route: "GET /api/tenant/data-export", method: "GET", path: "/api/tenant/data-export", success: 409, allow: {}, owner: true, superAdmin: false },
   { route: "GET /api/audit-events", method: "GET", path: "/api/audit-events", success: 200, allow: {}, owner: true, superAdmin: false },
+  {
+    route: "GET /api/terms/owner-consent-status",
+    method: "GET",
+    path: "/api/terms/owner-consent-status",
+    success: 200,
+    allow: {},
+    owner: true,
+    superAdmin: false,
+    anyLoggedInPrincipal: true,
+    tenantUsersOnly: true,
+  },
+  {
+    route: "GET /api/application/confirmation",
+    method: "GET",
+    path: "/api/application/confirmation",
+    success: 200,
+    allow: {},
+    owner: true,
+    superAdmin: false,
+    anyLoggedInPrincipal: true,
+  },
+  {
+    route: "POST /api/terms/consents",
+    method: "POST",
+    path: "/api/terms/consents",
+    body: { kind: "terms-of-service", name: "not-current" },
+    success: 409,
+    allow: {},
+    owner: true,
+    superAdmin: false,
+    anyLoggedInPrincipal: true,
+    tenantUsersOnly: true,
+  },
   { route: "GET /api/tenants", method: "GET", path: "/api/tenants", success: 200, allow: {}, owner: false, superAdmin: true },
   {
     route: "POST /api/tenants",
@@ -996,6 +1035,7 @@ export const matrixPublicRoutes = new Set([
   "POST /api/auth/logout",
   "GET /api/auth/sso/start",
   "GET /api/auth/sso/callback",
+  "GET /api/terms/current",
 ]);
 export type MatrixPrincipalGroup = { row: MatrixRow; name: string; principals: MatrixPrincipal[] };
 export const matrixPrincipalGroups: MatrixPrincipalGroup[] = matrixRows.flatMap((row) =>
@@ -1007,6 +1047,7 @@ const matrixFixtureImageBuffer = Buffer.from(matrixFixtureImage);
 const matrixCaseFixture = deserializeFixture(matrixFixtureImage);
 
 const matrixExpected = (row: MatrixRow, principal: MatrixPrincipal, outOfRange: boolean) => {
+  if (row.tenantUsersOnly && principal === "SuperAdmin") return 401;
   if (row.anyLoggedInPrincipal) return row.success;
   if (principal === "SuperAdmin") return row.superAdmin ? row.success : 403;
   if (row.me) return row.success;
