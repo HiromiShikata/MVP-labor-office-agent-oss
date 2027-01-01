@@ -141,7 +141,7 @@ describe("procedure draft edit racing an approval at the repository", () => {
   it("refuses an edit that arrives after the approval and keeps the approved draft", async () => {
     const { database, db } = deserializeFixture(matrixFixtureImage);
     const repository = new D1ProcedureRepository(db as unknown as D1Database);
-    await repository.approve("procedure-tenant-a", "2026-12-28T00:00:00.000Z");
+    await repository.approve("procedure-tenant-a", "2026-12-28T00:00:00.000Z", "office");
     const approved = database.prepare("SELECT * FROM application_drafts WHERE procedure_case_id = ?").get("procedure-tenant-a");
     const result = await repository.editDraft({
       procedureCaseId: "procedure-tenant-a",

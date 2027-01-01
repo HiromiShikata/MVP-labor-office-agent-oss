@@ -4,7 +4,7 @@ export type ProcedureBulkApproveResult = {
   results: Array<{ procedureCaseId: string; status?: string; error?: string }>;
 };
 export async function procedureBulkApprove(
-  input: { procedureCaseIds: string[]; clientId: string; timestamp: string },
+  input: { procedureCaseIds: string[]; clientId: string; timestamp: string; approvedBy: string },
   ports: { repository: ProcedureRepository },
 ): Promise<ProcedureBulkApproveResult> {
   const results: ProcedureBulkApproveResult["results"] = [];
@@ -28,7 +28,7 @@ export async function procedureBulkApprove(
       continue;
     }
     try {
-      await ports.repository.approve(procedureCaseId, input.timestamp);
+      await ports.repository.approve(procedureCaseId, input.timestamp, input.approvedBy);
       results.push({ procedureCaseId, status: "submission_waiting" });
     } catch {
       failed = true;

@@ -49,10 +49,13 @@ export class D1ProcedureRepository implements ProcedureRepository {
           )
           .bind(draft.id, procedureCaseId, draft.payload, JSON.stringify({ errors: [] }), procedureCaseId, employee.clientId, employee.id),
         this.db
+          .prepare("UPDATE deadlines SET due_on=? WHERE procedure_case_id=? AND EXISTS(SELECT 1 FROM application_drafts WHERE id=?)")
+          .bind(draft.deadlineOn, procedureCaseId, draft.id),
+        this.db
           .prepare(
-            "INSERT INTO deadlines(id,procedure_case_id,due_on,basis_evidence_id,status) SELECT ?,?,?,NULL,'open' WHERE EXISTS(SELECT 1 FROM application_drafts WHERE id=?)",
+            "INSERT INTO deadlines(id,procedure_case_id,due_on,basis_evidence_id,status) SELECT ?,?,?,NULL,'open' WHERE EXISTS(SELECT 1 FROM application_drafts WHERE id=?) AND NOT EXISTS(SELECT 1 FROM deadlines WHERE procedure_case_id=?)",
           )
-          .bind(draft.deadlineId, procedureCaseId, draft.deadlineOn, draft.id),
+          .bind(draft.deadlineId, procedureCaseId, draft.deadlineOn, draft.id, procedureCaseId),
         this.db
           .prepare("UPDATE procedure_cases SET status='drafted',event_date=? WHERE id=? AND EXISTS(SELECT 1 FROM application_drafts WHERE id=?)")
           .bind(employee.hiredOn, procedureCaseId, draft.id),
@@ -175,9 +178,9 @@ export class D1ProcedureRepository implements ProcedureRepository {
     const row = await this.db.prepare("SELECT status,client_id FROM procedure_cases WHERE id=?").bind(id).first<{ status: string; client_id: string }>();
     return row ? mapStatus(row) : null;
   }
-  async approve(id: string, timestamp: string) {
+  async approve(id: string, timestamp: string, approvedBy: string) {
     await this.db.batch([
-      this.db.prepare("UPDATE application_drafts SET status='approved',approved_by='office',approved_at=? WHERE procedure_case_id=?").bind(timestamp, id),
+      this.db.prepare("UPDATE application_drafts SET status='approved',approved_by=?,approved_at=? WHERE procedure_case_id=?").bind(approvedBy, timestamp, id),
       this.db.prepare("UPDATE procedure_cases SET status='submission_waiting' WHERE id=?").bind(id),
     ]);
   }

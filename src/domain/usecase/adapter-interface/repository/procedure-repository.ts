@@ -68,7 +68,7 @@ export type ProcedureRepository = {
   findDeadline(id: string): Promise<DeadlineRecord | null>;
   findDraft(id: string): Promise<DraftRecord | null>;
   findStatus(id: string): Promise<{ status: string; clientId: string } | null>;
-  approve(id: string, timestamp: string): Promise<void>;
+  approve(id: string, timestamp: string, approvedBy: string): Promise<void>;
   createQuestion?(record: ProcedureQuestionRecord): Promise<void>;
   listQuestions?(procedureCaseId: string): Promise<ProcedureQuestionRecord[]>;
   answer(id: string, values: Record<string, unknown>, questionAnswers: Record<string, string>, status: string): Promise<void>;

@@ -1113,7 +1113,7 @@ describe("worker procedure transactions", () => {
     expect(data.premiumBreakdown?.totalYen).toBe(47808);
   });
 
-  it("creates a qualification-loss procedure for a leave event without an acquisition deadline", async () => {
+  it("creates a qualification-loss procedure with its draft and a deadline five days after the loss date for a leave event", async () => {
     const db = createDatabase();
     const response = await app.request(
       "/api/employee-events",
@@ -1137,7 +1137,7 @@ describe("worker procedure transactions", () => {
     expect(db.state.procedures[0]).toMatchObject({ kind: "social_insurance_loss", event_date: "2026-04-15" });
     expect(db.state.employeeEvents).toHaveLength(1);
     expect(db.state.employeeEvents[0]).toMatchObject({ client_id: "client-1", kind: "leave" });
-    expect(db.state.deadlines).toHaveLength(0);
+    expect(db.state.deadlines).toEqual([{ procedure_case_id: db.state.procedures[0].id, due_on: "2026-04-21" }]);
   });
 });
 

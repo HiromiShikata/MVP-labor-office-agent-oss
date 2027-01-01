@@ -20,9 +20,9 @@ const fakeRepository = (overrides: Record<string, unknown> = {}) =>
     findDeadline: vi.fn().mockResolvedValue(null),
     resumeEmployeeEvent: vi.fn().mockResolvedValue(true),
     ...overrides,
-  }) as never;
+  }) as Record<string, ReturnType<typeof vi.fn>>;
 
-const ports = (repository: unknown) => ({
+const ports = (repository: Record<string, ReturnType<typeof vi.fn>>) => ({
   repository: repository as never,
   consent: consentedAt("v3"),
   createId: vi.fn().mockReturnValue("id"),
