@@ -340,7 +340,7 @@ const ROLE_OPERATION_ROUTE_TABLE: readonly {
     matches: (path) => path === "/api/organizations/import",
   },
   {
-    requirements: [{ operation: "client-and-employee-register", visibility: "tenant" }],
+    requirements: [{ operation: "client-and-employee-register", visibility: "viewable-organizations" }],
     methods: ["POST"],
     matches: (path) => path === "/api/clients/import",
   },
