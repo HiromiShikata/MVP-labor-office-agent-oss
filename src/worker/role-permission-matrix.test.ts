@@ -16,7 +16,7 @@ const shardGroups = matrixPrincipalGroups.filter((_, index) => index % 6 === 0);
 describe("role operation permission matrix", { timeout: 120000 }, () => {
   it("covers every registered route with a literal matrix row", () => {
     const actual = (app as unknown as { routes: Array<{ method: string; path: string }> }).routes
-      .filter((route) => route.path !== "/*")
+      .filter((route) => route.method !== "ALL" && route.path !== "/*")
       .map((route) => `${route.method} ${route.path}`);
     expect(new Set(matrixRows.map((row) => row.route).concat([...matrixPublicRoutes] as `${string} ${string}`[]))).toEqual(new Set(actual));
     expect(matrixRows).toHaveLength(58);

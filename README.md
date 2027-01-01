@@ -61,6 +61,7 @@ Actions タブで `Manual production deploy` を選び、`Run workflow` から�
 3. 操作が終わったら、置き換えた値を `__DB_ID__` に戻す。ID を commit しない。
 
 ローカルの `npx wrangler dev` と `--local` の migration は ID を使わないため、`__DB_ID__` のままで動きます。
+
 ### Secrets と variables
 
 次の repository secrets を登録します。
@@ -109,3 +110,13 @@ A failing lint or typecheck stops the push with a non-zero exit status. The hook
 The full test suite runs in the `ci` job of `.github/workflows/ci.yml` for every pull request. A pull request is complete only when its `ci` job passes on the latest head commit. To run tests related to a change before pushing, run `npx vitest related --run {changed files}` by hand.
 
 Do not bypass the hook with `--no-verify`.
+
+## Stripe subscription billing
+
+Active only when `TENANT_AUTH_ENABLED` is `true`. Bindings (set as Worker secrets or variables, never in `wrangler.toml`):
+
+- `STRIPE_SECRET_KEY`: Stripe secret API key used for Checkout, the customer portal and subscription reads. Required by every billing route and the webhook.
+- `STRIPE_WEBHOOK_SECRET`: signing secret of the webhook endpoint `POST /api/stripe/webhook`. Required to accept webhook events.
+- `STRIPE_PRICE_ID`: Price ID of the recurring card subscription started by `POST /api/billing/checkout-sessions`.
+
+Checkout and portal return URLs are derived from the request origin (`/billing/success`, `/billing/cancel`, `/billing`). A request whose required binding is unset fails with an error that names the missing `stripe_configuration_missing` binding.

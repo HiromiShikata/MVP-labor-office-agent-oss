@@ -62,6 +62,16 @@ const seed = async () => {
   const insertClient = database.prepare(
     "INSERT INTO clients(id,name,prefecture,municipality,industry,employee_band,created_at,tenant_id) VALUES (?,?,?,?,?,?,?,?)",
   );
+  database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-a", "cus_tenant-a", "sub_tenant-a", "active", now, "2027-01-01T00:00:00.000Z", 0, now);
+  database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-b", "cus_tenant-b", "sub_tenant-b", "active", now, "2027-01-01T00:00:00.000Z", 0, now);
   insertClient.run("client-c1", "Client C1", "Chiba", "Katsuura", "Service", "1-9", now, "tenant-a");
   insertClient.run("client-c2", "Client C2", "Tokyo", "Chiyoda", "Retail", "1-9", now, "tenant-a");
   insertClient.run("client-b", "Client B", "Osaka", "Kita", "Retail", "1-9", now, "tenant-b");
@@ -766,7 +776,7 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
     it("refuses every registered route that the client-company allow list does not permit", async () => {
       const { db } = await seed();
       const cookie = await loginCookie(db, clientUserEmail);
-      const exemptPaths = ["/health", "/api/notice"];
+      const exemptPaths = ["/health", "/api/notice", "/api/stripe/webhook"];
       const isExempt = (path: string) => exemptPaths.includes(path) || path.startsWith("/api/auth/");
       const checked = app.routes
         .filter((route) => route.method !== "ALL" && route.path !== "/*")

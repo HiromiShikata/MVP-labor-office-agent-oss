@@ -89,6 +89,16 @@ export const seed = async () => {
   database
     .prepare("INSERT INTO tenants(id,name,created_at,contract_ended_at) VALUES (?,?,?,?),(?,?,?,?)")
     .run("tenant-a", "Tenant A", now, null, "tenant-b", "Tenant B", now, null);
+  database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-a", "cus_tenant-a", "sub_tenant-a", "active", now, "2027-01-01T00:00:00.000Z", 0, now);
+  database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-b", "cus_tenant-b", "sub_tenant-b", "active", now, "2027-01-01T00:00:00.000Z", 0, now);
   const users = [
     ["owner-a", "tenant-a", "owner@example.com", "Owner"],
     ["staff-a", "tenant-a", "staff@example.com", null],
@@ -979,6 +989,7 @@ export const matrixPublicRoutes = new Set([
   "POST /api/auth/logout",
   "GET /api/auth/sso/start",
   "GET /api/auth/sso/callback",
+  "POST /api/stripe/webhook",
 ]);
 export type MatrixPrincipalGroup = { row: MatrixRow; name: string; principals: MatrixPrincipal[] };
 export const matrixPrincipalGroups: MatrixPrincipalGroup[] = matrixRows.flatMap((row) =>

@@ -1,18 +1,26 @@
 import { webcrypto } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { WebCryptoPasswordHasher } from "./WebCryptoPasswordHasher";
 
 Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
 
 describe("WebCryptoPasswordHasher", () => {
-  it("hashes and verifies PBKDF2 password records", async () => {
+  let storedHash = "";
+  beforeAll(async () => {
+    storedHash = await new WebCryptoPasswordHasher().hash("correct horse battery staple");
+  });
+
+  it("hashes PBKDF2 password records with a fresh salt", async () => {
     const hasher = new WebCryptoPasswordHasher();
-    const firstHash = await hasher.hash("correct horse battery staple");
-    const secondHash = await hasher.hash("correct horse battery staple");
+    const [firstHash, secondHash] = await Promise.all([hasher.hash("correct horse battery staple"), hasher.hash("correct horse battery staple")]);
     expect(firstHash).toMatch(/^pbkdf2-sha256\$100000\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/);
-    expect(await hasher.verify("correct horse battery staple", firstHash)).toBe(true);
-    expect(await hasher.verify("wrong", firstHash)).toBe(false);
     expect(secondHash).not.toBe(firstHash);
+  });
+
+  it("verifies the correct password and rejects a wrong one", async () => {
+    const hasher = new WebCryptoPasswordHasher();
+    expect(await hasher.verify("correct horse battery staple", storedHash)).toBe(true);
+    expect(await hasher.verify("wrong", storedHash)).toBe(false);
   });
 
   it.each([null, "garbage", "pbkdf2-sha256$not-a-number$salt$key"])("rejects malformed or absent hashes", async (encodedHash) => {

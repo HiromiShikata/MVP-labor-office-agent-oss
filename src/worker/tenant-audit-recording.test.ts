@@ -60,6 +60,11 @@ const seed = async () => {
   const now = "2026-12-27T00:00:00.000Z";
   database.prepare("INSERT INTO tenants(id,name,created_at) VALUES (?,?,?)").run("tenant-a", "Tenant A", now);
   database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-a", "cus_a", "sub_a", "active", now, "2027-01-01T00:00:00.000Z", 0, now);
+  database
     .prepare("INSERT INTO users(id,tenant_id,email,password_hash,role,created_at) VALUES (?,?,?,?,?,?),(?,?,?,?,?,?)")
     .run("owner-a", "tenant-a", "owner@example.com", passwordHash, "Owner", now, "superadmin", null, "superadmin@example.com", passwordHash, "SuperAdmin", now);
   return { database, db: createD1Database(database) };

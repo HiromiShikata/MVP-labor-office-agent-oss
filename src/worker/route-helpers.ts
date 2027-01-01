@@ -37,6 +37,9 @@ export type Env = {
   LOGIN_PAIR_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   LOGIN_IP_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   SSO_START_IP_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_PRICE_ID?: string;
 };
 
 export type WorkerContext = { Bindings: Env; Variables: { user: User | null; clientCompanyScope: ClientCompanyUserScope | null } };

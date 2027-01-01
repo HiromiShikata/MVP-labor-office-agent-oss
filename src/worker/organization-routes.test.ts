@@ -59,6 +59,11 @@ const seed = async () => {
     .prepare("INSERT INTO tenants(id,name,created_at) VALUES (?,?,?),(?,?,?)")
     .run("tenant-a", "Tenant A", CREATED_AT, "tenant-b", "Tenant B", CREATED_AT);
   database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-a", "cus_a", "sub_a", "active", CREATED_AT, "2027-01-01T00:00:00.000Z", 0, CREATED_AT);
+  database
     .prepare("INSERT INTO users(id,tenant_id,email,password_hash,role,created_at) VALUES (?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?),(?,?,?,?,?,?)")
     .run(
       "owner-a",

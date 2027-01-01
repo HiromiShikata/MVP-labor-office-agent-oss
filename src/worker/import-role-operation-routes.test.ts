@@ -34,6 +34,11 @@ const seed = async () => {
   database.deserialize(image);
   database.prepare("INSERT INTO tenants(id,name,created_at) VALUES (?,?,?)").run("tenant-a", "Tenant A", now);
   const insertUser = database.prepare("INSERT INTO users(id,tenant_id,email,password_hash,role,created_at) VALUES (?,?,?,?,?,?)");
+  database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-a", "cus_tenant-a", "sub_tenant-a", "active", now, "2027-01-01T00:00:00.000Z", 0, now);
   insertUser.run("owner-a", "tenant-a", "owner@example.com", passwordHash, "Owner", now);
   insertUser.run("viewable-users", "tenant-a", "viewable-users@example.com", passwordHash, null, now);
   insertUser.run("tenant-users", "tenant-a", "tenant-users@example.com", passwordHash, null, now);
