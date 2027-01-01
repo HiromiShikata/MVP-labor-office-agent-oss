@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { computeTotpCode } from "../../adapter/crypto/WebCryptoTotp";
 import { matchTotpCode } from "./totp-window";
 
 const secret = new TextEncoder().encode("12345678901234567890");
+const fakeCode = async (_secret: Uint8Array, unixSeconds: number) => String(unixSeconds);
 const match = async (codeStep: number, currentStep: number, lastUsedStep: number | null) =>
   matchTotpCode({
     secret,
-    code: await computeTotpCode(secret, codeStep * 30),
+    code: await fakeCode(secret, codeStep * 30),
     currentStep,
     lastUsedStep,
-    computeCode: computeTotpCode,
+    computeCode: fakeCode,
   });
 
 describe("TOTP acceptance window", () => {

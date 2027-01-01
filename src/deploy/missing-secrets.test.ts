@@ -52,6 +52,15 @@ describe("findMissingRequiredSecrets", () => {
     ).toEqual(["TWO_FACTOR_SECRET_KEY"]);
   });
 
+  it("reports a two-factor secret key that is not base64", () => {
+    expect(
+      findMissingRequiredSecrets({
+        tenantAuthEnabled: true,
+        values: { ...configuredValues(), TWO_FACTOR_SECRET_KEY: "!!!not-base64" },
+      }),
+    ).toEqual(["TWO_FACTOR_SECRET_KEY"]);
+  });
+
   it("does not report missing basic auth credentials", () => {
     const values: Record<string, string | undefined> = configuredValues();
     values.BASIC_AUTH_USERNAME = undefined;
