@@ -18,8 +18,11 @@ export function registerTermsVersion(argv: string[], run: RunCommand = runComman
     throw new Error("kind, name, effective-at (ISO UTC), and body-file are required");
   const body = readFileSync(bodyFile, "utf8");
   const toProduction = argv.includes("--target=production");
-  if (toProduction && /[[［][^\]\n］]*[\]］]/.test(body))
-    throw new Error(`the body still has an unfilled field in square brackets; fill every field before registering it to production: ${bodyFile}`);
+  const unfilledFields = body.match(/[[［][^\]\n］]*[\]］]/g) ?? [];
+  if (toProduction && unfilledFields.length > 0)
+    throw new Error(
+      `the body still has an unfilled field in square brackets (${unfilledFields.join(", ")}); fill every field before registering it to production: ${bodyFile}`,
+    );
   const target = toProduction ? "--remote" : "--local";
   const directory = mkdtempSync(join(tmpdir(), "terms-version-register-"));
   const sqlFile = join(directory, "register-terms-version.sql");

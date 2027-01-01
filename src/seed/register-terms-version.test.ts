@@ -94,7 +94,7 @@ describe("register terms version script", () => {
       const runner = recordingRunner([1]);
       const bodyFile = bodyFileWith(`本文 ${placeholder}`);
 
-      expect(() => registerTermsVersion(argsOf([`--body-file=${bodyFile}`]), runner.run)).toThrow(placeholder);
+      expect(() => registerTermsVersion(argsOf([`--body-file=${bodyFile}`, "--target=production"]), runner.run)).toThrow(placeholder);
       expect(runner.calls).toHaveLength(0);
     },
   );
