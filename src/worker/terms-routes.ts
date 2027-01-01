@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { D1TermsConsentRepository } from "../adapter/d1/D1TermsConsentRepository";
 import { D1TermsVersionRepository } from "../adapter/d1/D1TermsVersionRepository";
 import { isTermsVersionKind, type TermsVersionKind } from "../domain/terms/terms-version";
+import { getTermsOwnerConsentStatus } from "../domain/usecase/terms-owner-consent-status-get";
 import type { User } from "../domain/user/user";
 
 type TermsEnv = {
@@ -79,13 +80,11 @@ termsRoutes.get("/api/terms/owner-consent-status", async (c) => {
   if (c.env.TENANT_AUTH_ENABLED !== "true") return error("not_found", 404);
   const user = c.get("user");
   if (!user?.tenantId) return error("unauthorized", 401);
-  const repository = new D1TermsConsentRepository(c.env.DB);
-  const terms = await current(c.env.DB, "terms-of-service");
-  const privacy = await current(c.env.DB, "privacy-policy");
-  return c.json({
-    hasOwnerAcceptedCurrentTermsOfService: terms ? await repository.hasOwnerConsent(user.tenantId, "terms-of-service", terms.id) : false,
-    hasOwnerAcceptedCurrentPrivacyPolicy: privacy ? await repository.hasOwnerConsent(user.tenantId, "privacy-policy", privacy.id) : false,
-  });
+  const status = await getTermsOwnerConsentStatus(
+    { tenantId: user.tenantId, at: now() },
+    { termsVersionRepository: new D1TermsVersionRepository(c.env.DB), termsConsentRepository: new D1TermsConsentRepository(c.env.DB) },
+  );
+  return c.json(status);
 });
 termsRoutes.get("/api/application/confirmation", async (c) => {
   if (c.env.TENANT_AUTH_ENABLED !== "true") return error("not_found", 404);

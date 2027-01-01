@@ -104,6 +104,38 @@ describe("terms routes", { timeout: 120000 }, () => {
     await expect(response.json()).resolves.toEqual({ kind: "terms-of-service", name: "2026-12", effectiveAt: "2026-12-01T00:00:00.000Z", body: "body-a" });
   });
 
+  it("C1 refuses to change the body of a registered TermsVersion", () => {
+    const { database } = seed();
+    database.exec(
+      "INSERT INTO terms_versions(id,kind,name,effective_at,body) VALUES ('version-a','terms-of-service','2026-12','2026-12-01T00:00:00.000Z','body-a')",
+    );
+    expect(() => database.prepare("UPDATE terms_versions SET body=? WHERE id=?").run("changed body", "version-a")).toThrow(/immutable/);
+    expect(() => database.prepare("DELETE FROM terms_versions WHERE id=?").run("version-a")).toThrow(/immutable/);
+    expect(database.prepare("SELECT body FROM terms_versions WHERE id=?").get("version-a")).toEqual({ body: "body-a" });
+  });
+
+  it("C3 returns the newest effective version among several effective and future versions", async () => {
+    const { db } = seed();
+    for (const [id, name, effectiveAt] of [
+      ["version-old", "2020-01", "2020-01-01T00:00:00.000Z"],
+      ["version-new", "2021-06", "2021-06-01T00:00:00.000Z"],
+      ["version-future", "2099-01", "2099-01-01T00:00:00.000Z"],
+    ] as const) {
+      await db
+        .prepare("INSERT INTO terms_versions(id,kind,name,effective_at,body) VALUES (?,?,?,?,?)")
+        .bind(id, "terms-of-service", name, effectiveAt, `body-${name}`)
+        .run();
+    }
+    const response = await request(db, "/api/terms/current?kind=terms-of-service");
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      kind: "terms-of-service",
+      name: "2021-06",
+      effectiveAt: "2021-06-01T00:00:00.000Z",
+      body: "body-2021-06",
+    });
+  });
+
   it("C3 returns the newest effective version and names a kind with no current version", async () => {
     const { db } = seed();
     const response = await request(db, "/api/terms/current?kind=privacy-policy");
@@ -154,6 +186,19 @@ describe("terms routes", { timeout: 120000 }, () => {
     await expect(response.json()).resolves.toMatchObject({ error: expect.any(String) });
   });
 
+  it("C4 rejects consent to an older effective version while a newer one is current, with 409", async () => {
+    const { database, db } = seed();
+    database.exec(
+      "INSERT INTO terms_versions(id,kind,name,effective_at,body) VALUES ('version-old','terms-of-service','2020-01','2020-01-01T00:00:00.000Z','body-old'),('version-new','terms-of-service','2021-06','2021-06-01T00:00:00.000Z','body-new')",
+    );
+    const cookie = await login(db, "owner@example.test");
+    const rejected = await request(db, "/api/terms/consents", "POST", cookie, { kind: "terms-of-service", name: "2020-01" });
+    expect(rejected.status).toBe(409);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM terms_consents").get()).toEqual({ count: 0 });
+    const accepted = await request(db, "/api/terms/consents", "POST", cookie, { kind: "terms-of-service", name: "2021-06" });
+    expect(accepted.status).toBe(201);
+  });
+
   it("C2 makes a version written by the default local seed command readable through the current terms API", async () => {
     const { database, db } = seed();
     const directory = mkdtempSync(join(tmpdir(), "terms-readback-"));
@@ -180,6 +225,19 @@ describe("terms routes", { timeout: 120000 }, () => {
     const response = await request(db, "/api/terms/owner-consent-status", "GET", await login(db, "owner@example.test"));
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ hasOwnerAcceptedCurrentTermsOfService: false, hasOwnerAcceptedCurrentPrivacyPolicy: false });
+  });
+
+  it("C5 reports true for both current terms and privacy policy once the Owner has accepted both", async () => {
+    const { database, db } = seed();
+    database.exec(
+      "INSERT INTO terms_versions(id,kind,name,effective_at,body) VALUES ('tos-current','terms-of-service','2026-12','2026-12-01T00:00:00.000Z','tos'),('pp-current','privacy-policy','2026-12','2026-12-01T00:00:00.000Z','pp')",
+    );
+    const cookie = await login(db, "owner@example.test");
+    expect((await request(db, "/api/terms/consents", "POST", cookie, { kind: "terms-of-service", name: "2026-12" })).status).toBe(201);
+    expect((await request(db, "/api/terms/consents", "POST", cookie, { kind: "privacy-policy", name: "2026-12" })).status).toBe(201);
+    const response = await request(db, "/api/terms/owner-consent-status", "GET", cookie);
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ hasOwnerAcceptedCurrentTermsOfService: true, hasOwnerAcceptedCurrentPrivacyPolicy: true });
   });
 
   it("C5 does not count a non-owner's consent for Owner consent status", async () => {

@@ -15,3 +15,5 @@ CREATE TABLE terms_consents (
   consented_at TEXT NOT NULL,
   UNIQUE(user_id, terms_version_id)
 );
+CREATE TRIGGER terms_versions_no_update BEFORE UPDATE ON terms_versions BEGIN SELECT RAISE(ABORT, 'terms_versions rows are immutable'); END;
+CREATE TRIGGER terms_versions_no_delete BEFORE DELETE ON terms_versions BEGIN SELECT RAISE(ABORT, 'terms_versions rows are immutable'); END;

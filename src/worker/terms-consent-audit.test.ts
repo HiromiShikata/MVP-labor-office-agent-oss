@@ -1,6 +1,7 @@
 import { webcrypto } from "node:crypto";
 import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
+import { D1TenantDataRepository } from "../adapter/d1/D1TenantDataRepository";
 import { migratedTemplate } from "../migrated-database-template";
 import app from "./index";
 
@@ -146,14 +147,34 @@ describe("terms consent audit and retention", () => {
     await expect(response.json()).resolves.toMatchObject({ consents: [{ kind: "terms-of-service", name: "2026-12", consentedAt: expect.any(String) }] });
   });
 
-  it("C7 removes a tenant's TermsConsent rows at the 90-day post-contract-end deletion boundary", async () => {
-    const { db } = seed();
-    const response = await app.scheduled({ scheduledTime: Date.parse("2026-04-01T00:00:00.000Z"), cron: "17 3 * * *" }, {
+  it("C7 removes a tenant's TermsConsent rows once the 90-day post-contract-end deletion is due", async () => {
+    const { database, db } = seed();
+    database.exec(
+      "UPDATE tenants SET contract_ended_at='2026-01-01T00:00:00.000Z' WHERE id='tenant-a';" +
+        "INSERT INTO terms_versions(id,kind,name,effective_at,body) VALUES ('version-a','terms-of-service','2026-12','2026-12-01T00:00:00.000Z','body-a');" +
+        "INSERT INTO terms_consents(id,tenant_id,user_id,terms_version_id,consented_at) VALUES ('consent-a','tenant-a','owner-a','version-a','2026-01-02T00:00:00.000Z');",
+    );
+    expect(database.prepare("SELECT COUNT(*) AS count FROM terms_consents WHERE tenant_id=?").get("tenant-a")).toEqual({ count: 1 });
+    const response = await app.scheduled({ scheduledTime: Date.parse("2026-04-02T03:17:00.000Z"), cron: "17 3 * * *" }, {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
     } as never);
     expect(response).toBeUndefined();
-    await expect(db.prepare("SELECT id FROM terms_consents WHERE tenant_id=?").bind("tenant-a").all()).resolves.toEqual({ results: [] });
+    expect(database.prepare("SELECT COUNT(*) AS count FROM terms_consents WHERE tenant_id=?").get("tenant-a")).toEqual({ count: 0 });
+  });
+
+  it("C7 keeps every tenant row when a later statement of the one-batch tenant deletion fails", async () => {
+    const { database, db } = seed();
+    database.exec(
+      "UPDATE tenants SET contract_ended_at='2026-01-01T00:00:00.000Z' WHERE id='tenant-a';" +
+        "INSERT INTO terms_versions(id,kind,name,effective_at,body) VALUES ('version-a','terms-of-service','2026-12','2026-12-01T00:00:00.000Z','body-a');" +
+        "INSERT INTO terms_consents(id,tenant_id,user_id,terms_version_id,consented_at) VALUES ('consent-a','tenant-a','owner-a','version-a','2026-01-02T00:00:00.000Z');" +
+        "CREATE TRIGGER fail_terms_consent_delete BEFORE DELETE ON terms_consents BEGIN SELECT RAISE(ABORT, 'consent delete unavailable'); END;",
+    );
+    await expect(new D1TenantDataRepository(db as never).deleteTenantData("tenant-a")).rejects.toThrow(/consent delete unavailable/);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM users WHERE tenant_id=?").get("tenant-a")).toEqual({ count: 1 });
+    expect(database.prepare("SELECT COUNT(*) AS count FROM terms_consents WHERE tenant_id=?").get("tenant-a")).toEqual({ count: 1 });
+    expect(database.prepare("SELECT COUNT(*) AS count FROM tenants WHERE id=?").get("tenant-a")).toEqual({ count: 1 });
   });
 });
