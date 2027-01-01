@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import type { AuthenticatedPrincipal } from "./api/principal";
 import { AppShell } from "./layout/AppShell";
+import { AuditLogPage } from "./pages/audit-log";
 import { ClientDetailPage } from "./pages/client-detail";
 import { ClientListPage } from "./pages/client-list";
 import { ConsultationDetailPage } from "./pages/consultation-detail";
@@ -15,6 +16,7 @@ import { PortalProcedurePage } from "./pages/portal-procedure";
 import { PortalProcedureDetailPage } from "./pages/portal-procedure-detail";
 import { ProcedureDetailPage } from "./pages/procedure-detail";
 import { ProcedureListPage } from "./pages/procedure-list";
+import { TenantExportPage } from "./pages/tenant-export";
 import { isWebScreensEnabled } from "./web-screens-enabled";
 
 export function App() {
@@ -70,6 +72,10 @@ export function App() {
     <GrantCandidateListPage />
   ) : path === "/admin/evidence" ? (
     <EvidenceListPage />
+  ) : path === "/admin/audit-log" ? (
+    <AuditLogPage canView={principal?.role === "Owner"} />
+  ) : path === "/admin/export" ? (
+    <TenantExportPage canExport={principal?.role === "Owner"} />
   ) : path.startsWith("/portal/consultations/") ? (
     <PortalConsultationDetailPage />
   ) : path === "/portal/consultations" ? (

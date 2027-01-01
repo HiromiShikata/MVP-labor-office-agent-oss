@@ -6,6 +6,11 @@ export const adminCollections = [
   { key: "evidence", label: "根拠", path: "/admin/evidence" },
 ] as const;
 
+export const ownerAdminCollections = [
+  { key: "audit-log", label: "監査ログ", path: "/admin/audit-log" },
+  { key: "export", label: "エクスポート", path: "/admin/export" },
+] as const;
+
 export const portalItems = [
   { key: "consultations", label: "相談", path: "/portal/consultations" },
   { key: "employees", label: "従業員", path: "/portal/employees" },
