@@ -70,6 +70,7 @@ function createDatabase(initial?: {
       },
       async first<T>() {
         if (sql.includes("FROM consents")) return (state.consents.find((row) => row.client_id === parameters[0]) ?? null) as T | null;
+        if (sql.includes("SELECT prefecture FROM clients")) return { prefecture: "千葉県" } as T;
         if (sql.includes("INSERT INTO ai_usage") && sql.includes("RETURNING neurons")) {
           const [, reserved, , limit] = parameters as number[];
           if (state.usage + reserved > limit) return null as T | null;
@@ -1035,7 +1036,7 @@ describe("worker procedure transactions", () => {
     expect(db.state.employeeEvents).toHaveLength(1);
   });
 
-  it("returns collecting_info when ageYears is missing from a join event", async () => {
+  it("asks for the birth date, not the age, when a join event has no age", async () => {
     const employee = { ...completeEmployee } as Record<string, unknown>;
     delete employee.ageYears;
     const response = await app.request(
@@ -1056,15 +1057,16 @@ describe("worker procedure transactions", () => {
         BASIC_AUTH_PASSWORD: "secret",
       },
     );
-    const data = (await response.json()) as { status: string; questions?: string[]; premiumBreakdown?: { careYen: number } };
+    const data = (await response.json()) as { status: string; questions?: Array<{ fieldKey: string }>; premiumBreakdown?: { careYen: number } };
     expect(data.status).toBe("collecting_info");
-    expect(data.questions).toContainEqual({ fieldKey: "ageYears", label: "年齢", text: "年齢を入力してください。" });
+    expect(data.questions?.map(({ fieldKey }) => fieldKey)).toEqual(["birthDate"]);
     expect(data.premiumBreakdown).toBeUndefined();
   });
 
-  it("returns collecting_info when prefecture is missing from a join event", async () => {
+  it("takes the prefecture from the client when a join event omits it", async () => {
     const employee = { ...completeEmployee } as Record<string, unknown>;
     delete employee.prefecture;
+    employee.monthlyPayYen = 320000;
     const response = await app.request(
       "/api/employee-events",
       {
@@ -1084,9 +1086,9 @@ describe("worker procedure transactions", () => {
       },
     );
     expect(response.status).toBe(200);
-    const data = (await response.json()) as { status: string; questions?: string[] };
-    expect(data.status).toBe("collecting_info");
-    expect(data.questions).toContainEqual({ fieldKey: "prefecture", label: "都道府県", text: "都道府県を入力してください。" });
+    const data = (await response.json()) as { status: string; questions?: Array<{ fieldKey: string }> };
+    expect(data.status).toBe("drafted");
+    expect(data.questions).toBeUndefined();
   });
 
   it("uses the standard remuneration band for an ordinary pay amount", async () => {

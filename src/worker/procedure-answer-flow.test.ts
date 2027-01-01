@@ -228,7 +228,7 @@ describe("client procedure answers preserve office filing data through approval"
     const completeProcedureId = await createAcquisition(db, completeEmployeeForCase({ birthDate: "1988-03-21", monthlyPayYen: 320000 }, {}, 38));
     const expected = await detail(db, completeProcedureId);
     const procedureId = await seedDraftWithoutDerivedData(db);
-    await answer(db, procedureId, { address: "千葉県鴨川市" });
+    await answer(db, procedureId, { address: "千葉県鴨川市", applicableInsurance: "健康保険・厚生年金保険・雇用保険" });
     const actual = await detail(db, procedureId);
     expect(actual.detail.filing).toEqual(expected.detail.filing);
     expect(actual.deadline?.dueOn).toBe(expected.deadline?.dueOn);
@@ -258,6 +258,7 @@ describe("client procedure answers preserve office filing data through approval"
     const procedureId = await createAcquisition(db, portalEmployee, clientHeader);
     await answer(db, procedureId, {
       address: "千葉県鴨川市",
+      applicableInsurance: "健康保険・厚生年金保険・雇用保険",
       pensionOrPersonalNumber: "987654321098",
       hasDependents: "なし",
     });
@@ -274,7 +275,12 @@ describe("client procedure answers preserve office filing data through approval"
       actual.detail.questions
         .filter(({ answer: questionAnswer }) => questionAnswer !== null)
         .every(({ answer: questionAnswer }) =>
-          Object.values({ address: "千葉県鴨川市", pensionOrPersonalNumber: "987654321098", hasDependents: "なし" }).includes(questionAnswer ?? ""),
+          Object.values({
+            address: "千葉県鴨川市",
+            applicableInsurance: "健康保険・厚生年金保険・雇用保険",
+            pensionOrPersonalNumber: "987654321098",
+            hasDependents: "なし",
+          }).includes(questionAnswer ?? ""),
         ),
     ).toBe(true);
     expect(typeof JSON.parse(actual.draft?.payloadJson ?? "{}").monthlyPayYen).toBe("number");
