@@ -183,7 +183,7 @@ describe("GET /api/ai-usage-records", () => {
     const { db } = deserializeFixture(matrixFixtureImage);
     const response = await request(db, cookieFor("ai-usage-record-view V"), "/api/ai-usage-records", "GET");
     expect(response.status).toBe(200);
-    expect(((await response.json()) as { aiUsageRecords: Array<{ id: string }> }).aiUsageRecords.map((item) => item.id)).toEqual(["run-tenant-a"]);
+    expect(((await response.json()) as { aiUsageRecords: Array<{ id: string }> }).aiUsageRecords.map((item) => item.id)).toEqual(["agent-run-tenant-a"]);
   });
 
   it("pages every tenant record with limit and offset", async () => {
@@ -196,8 +196,8 @@ describe("GET /api/ai-usage-records", () => {
           }
         ).aiUsageRecords ?? []
       ).map((item) => item.id);
-    expect(await ids("limit=1&offset=0")).toEqual(["run-hidden"]);
-    expect(await ids("limit=1&offset=1")).toEqual(["run-tenant-a"]);
+    expect(await ids("limit=1&offset=0")).toEqual(["agent-run-hidden"]);
+    expect(await ids("limit=1&offset=1")).toEqual(["agent-run-tenant-a"]);
     expect(await ids("limit=100&offset=2")).toEqual([]);
   });
 

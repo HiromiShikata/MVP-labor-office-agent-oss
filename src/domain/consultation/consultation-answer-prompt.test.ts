@@ -41,8 +41,11 @@ describe("buildConsultationAnswerPrompt", () => {
     expect(system).toMatch(/probability/i);
     expect(system).toMatch(/0\.95/);
     expect(system).toMatch(/scope note|caveat/i);
-    for (const key of ["body", "confidence", "citedEvidenceIds", "hasContradiction", "forbiddenCategories", "singleClearArticle"]) {
+    for (const key of ["body", "confidence", "citedEvidenceIds", "hasContradiction", "forbiddenCategories", "singleClearArticle", "topic"]) {
       expect(system).toContain(key);
+    }
+    for (const topic of ["労働時間", "賃金", "解雇", "休暇", "社会保険", "雇用契約", "採用", "ハラスメント", "その他"]) {
+      expect(system).toContain(topic);
     }
   });
 });
@@ -72,6 +75,7 @@ describe("parseConsultationAnswerText", () => {
       name: "normalizes a complete answer",
       text: JSON.stringify({
         body: "回答",
+        topic: "賃金",
         confidence: 0.8,
         citedEvidenceIds: ["e1", 2],
         hasContradiction: true,
@@ -79,12 +83,20 @@ describe("parseConsultationAnswerText", () => {
         singleClearArticle: true,
         model: "secret",
       }),
-      expected: { body: "回答", confidence: 0.8, citedEvidenceIds: ["e1"], hasContradiction: true, forbiddenCategories: ["x"], singleClearArticle: true },
+      expected: {
+        body: "回答",
+        topic: "賃金",
+        confidence: 0.8,
+        citedEvidenceIds: ["e1"],
+        hasContradiction: true,
+        forbiddenCategories: ["x"],
+        singleClearArticle: true,
+      },
     },
     {
       name: "uses safe defaults for an empty object",
       text: "{}",
-      expected: { body: "", confidence: 0, citedEvidenceIds: [], hasContradiction: false, forbiddenCategories: [], singleClearArticle: false },
+      expected: { body: "", topic: "その他", confidence: 0, citedEvidenceIds: [], hasContradiction: false, forbiddenCategories: [], singleClearArticle: false },
     },
     {
       name: "normalizes invalid values",
@@ -96,7 +108,15 @@ describe("parseConsultationAnswerText", () => {
         forbiddenCategories: ["x", null],
         singleClearArticle: "true",
       }),
-      expected: { body: "", confidence: 0, citedEvidenceIds: ["e1"], hasContradiction: false, forbiddenCategories: ["x"], singleClearArticle: false },
+      expected: {
+        body: "",
+        topic: "その他",
+        confidence: 0,
+        citedEvidenceIds: ["e1"],
+        hasContradiction: false,
+        forbiddenCategories: ["x"],
+        singleClearArticle: false,
+      },
     },
   ];
 
@@ -112,6 +132,7 @@ describe("parseConsultationAnswerText", () => {
   ])("accepts one fenced JSON object $name", ({ text }) => {
     expect(parseConsultationAnswerText(text)).toEqual({
       body: "回答",
+      topic: "その他",
       confidence: 0,
       citedEvidenceIds: [],
       hasContradiction: false,

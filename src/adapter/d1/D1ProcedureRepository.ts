@@ -84,21 +84,23 @@ export class D1ProcedureRepository implements ProcedureRepository {
   async createDraft(record: Parameters<ProcedureRepository["createDraft"]>[0]) {
     await this.db
       .prepare("INSERT INTO application_drafts(id,procedure_case_id,schema_version,payload_json,validation_json,status) VALUES(?,?,?,?,?,?)")
-      .bind(record.id, record.procedureCaseId, "shaho-acquisition-v1", record.payload, JSON.stringify({ errors: [] }), "drafted")
+      .bind(record.id, record.procedureCaseId, "shaho-acquisition-v1", record.payload, JSON.stringify({ errors: [] }), record.status ?? "drafted")
       .run();
   }
-  async list(clientId: string, status: string | null) {
+  async list(clientId: string, status: string | null, kind: string | null = null, dueWithin: string | null = null) {
     const result = await this.db
       .prepare(
-        `SELECT id,client_id,employee_id,kind,status,event_date,created_at FROM procedure_cases WHERE ${status ? "client_id=? AND status=?" : "client_id=?"}`,
+        `SELECT procedures.id,procedures.client_id,procedures.employee_id,procedures.kind,procedures.status,procedures.event_date,procedures.created_at,employees.display_name AS employee_name,clients.name AS client_name,deadlines.due_on FROM procedure_cases AS procedures LEFT JOIN employees ON employees.id=procedures.employee_id LEFT JOIN clients ON clients.id=procedures.client_id LEFT JOIN deadlines ON deadlines.procedure_case_id=procedures.id WHERE ${[clientId ? "procedures.client_id=?" : "1=1", status ? "procedures.status=?" : "", kind ? "procedures.kind=?" : "", dueWithin === "7" ? "deadlines.due_on BETWEEN date('now') AND date('now','+7 day')" : dueWithin === "overdue" ? "deadlines.due_on < date('now')" : ""].filter(Boolean).join(" AND ")} ORDER BY deadlines.due_on IS NULL,deadlines.due_on,procedures.created_at,procedures.id`,
       )
-      .bind(...(status ? [clientId, status] : [clientId]))
+      .bind(...[clientId, status, kind].filter((value): value is string => Boolean(value)))
       .all<ProcedureRepositoryRecord>();
     return result.results.map(mapProcedure);
   }
   async find(id: string) {
     const row = await this.db
-      .prepare("SELECT id,client_id,employee_id,kind,status,event_date,created_at FROM procedure_cases WHERE id=?")
+      .prepare(
+        "SELECT procedures.id,procedures.client_id,procedures.employee_id,procedures.kind,procedures.status,procedures.event_date,procedures.created_at,employees.display_name AS employee_name,clients.name AS client_name,'procedures' AS endpoint_marker FROM procedure_cases AS procedures LEFT JOIN employees ON employees.id=procedures.employee_id LEFT JOIN clients ON clients.id=procedures.client_id WHERE procedures.id=?",
+      )
       .bind(id)
       .first<ProcedureRepositoryRecord>();
     return row ? mapProcedure(row) : null;
@@ -132,6 +134,82 @@ export class D1ProcedureRepository implements ProcedureRepository {
         }
       : null;
   }
+  async findEmployee(id: string) {
+    const row = await this.db
+      .prepare(
+        "SELECT id,client_id,display_name,hired_on,left_on,employment_type,monthly_pay_yen,social_insurance,employment_insurance FROM employees WHERE id=?",
+      )
+      .bind(id)
+      .first<ProcedureEmployeeDatabaseRecord>();
+    return row
+      ? {
+          id: row.id,
+          clientId: row.client_id,
+          displayName: row.display_name,
+          hiredOn: row.hired_on,
+          leftOn: row.left_on,
+          employmentType: row.employment_type,
+          monthlyPayYen: row.monthly_pay_yen,
+          socialInsurance: row.social_insurance,
+          employmentInsurance: row.employment_insurance,
+        }
+      : null;
+  }
+  async findJoinEventPayload(employeeId: string) {
+    const row = await this.db
+      .prepare("SELECT payload_json FROM employee_events WHERE employee_id=? AND kind='join' ORDER BY created_at DESC,id DESC LIMIT 1")
+      .bind(employeeId)
+      .first<{ payload_json: string }>();
+    return row?.payload_json ?? null;
+  }
+  async findClientPrefecture(clientId: string) {
+    return (await this.db.prepare("SELECT prefecture FROM clients WHERE id=?").bind(clientId).first<{ prefecture: string }>())?.prefecture ?? null;
+  }
+  async markEmployeeLeft(id: string, leftOn: string) {
+    await this.db.prepare("UPDATE employees SET left_on=? WHERE id=?").bind(leftOn, id).run();
+  }
+  async updateStatus(id: string, status: string) {
+    await this.db.prepare("UPDATE procedure_cases SET status=? WHERE id=?").bind(status, id).run();
+  }
+  async findStatus(id: string) {
+    const row = await this.db.prepare("SELECT status,client_id FROM procedure_cases WHERE id=?").bind(id).first<{ status: string; client_id: string }>();
+    return row ? mapStatus(row) : null;
+  }
+  async approve(id: string, timestamp: string) {
+    await this.db.batch([
+      this.db.prepare("UPDATE application_drafts SET status='approved',approved_by='office',approved_at=? WHERE procedure_case_id=?").bind(timestamp, id),
+      this.db.prepare("UPDATE procedure_cases SET status='submission_waiting' WHERE id=?").bind(id),
+    ]);
+  }
+
+  async answer(id: string, values: Record<string, unknown>, questionAnswers: Record<string, string>, status: string) {
+    const payload = { ...values, ...(typeof values.monthlyPayYen === "string" ? { monthlyPayYen: Number(values.monthlyPayYen) } : {}) };
+    await this.db.prepare("UPDATE application_drafts SET payload_json=?,status=? WHERE procedure_case_id=?").bind(JSON.stringify(payload), status, id).run();
+    for (const [fieldKey, value] of Object.entries(questionAnswers))
+      await this.db.prepare("UPDATE procedure_questions SET answer=? WHERE procedure_case_id=? AND field_key=?").bind(value, id, fieldKey).run();
+  }
+
+  async createQuestion(record: Parameters<NonNullable<ProcedureRepository["createQuestion"]>>[0]) {
+    await this.db
+      .prepare("INSERT INTO procedure_questions(id,procedure_case_id,field_key,question,answer,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(record.id, record.procedureCaseId, record.fieldKey, record.question, record.answer, record.createdAt)
+      .run();
+  }
+
+  async listQuestions(procedureCaseId: string) {
+    const rows = await this.db
+      .prepare("SELECT id,procedure_case_id,field_key,question,answer,created_at FROM procedure_questions WHERE procedure_case_id=? ORDER BY created_at,rowid")
+      .bind(procedureCaseId)
+      .all<QuestionDatabaseRecord>();
+    return rows.results.map((row) => ({
+      id: row.id,
+      procedureCaseId: row.procedure_case_id,
+      fieldKey: row.field_key,
+      question: row.question,
+      answer: row.answer,
+      createdAt: row.created_at,
+    }));
+  }
   async editDraft(edit: Parameters<ProcedureRepository["editDraft"]>[0]) {
     const gateMarker = "SELECT 1 FROM application_drafts WHERE procedure_case_id=? AND edited_by=? AND edited_at=?";
     await this.db.batch([
@@ -163,16 +241,6 @@ export class D1ProcedureRepository implements ProcedureRepository {
     const draft = await this.findDraft(edit.procedureCaseId);
     return draft !== null && draft.editedBy === edit.editedBy && draft.editedAt === edit.editedAt ? draft : null;
   }
-  async findStatus(id: string) {
-    const row = await this.db.prepare("SELECT status,client_id FROM procedure_cases WHERE id=?").bind(id).first<{ status: string; client_id: string }>();
-    return row ? mapStatus(row) : null;
-  }
-  async approve(id: string, timestamp: string) {
-    await this.db.batch([
-      this.db.prepare("UPDATE application_drafts SET status='approved',approved_by='office',approved_at=? WHERE procedure_case_id=?").bind(timestamp, id),
-      this.db.prepare("UPDATE procedure_cases SET status='submission_waiting' WHERE id=?").bind(id),
-    ]);
-  }
 }
 type ProcedureRepositoryRecord = {
   id: string;
@@ -182,8 +250,23 @@ type ProcedureRepositoryRecord = {
   status: string;
   event_date: string | null;
   created_at: string;
+  employee_name?: string;
+  client_name?: string;
+  due_on?: string | null;
+};
+type ProcedureEmployeeDatabaseRecord = {
+  id: string;
+  client_id: string;
+  display_name: string;
+  hired_on: string | null;
+  left_on: string | null;
+  employment_type: string | null;
+  monthly_pay_yen: number | null;
+  social_insurance: number;
+  employment_insurance: number;
 };
 type DeadlineDatabaseRecord = { id: string; procedure_case_id: string; due_on: string; basis_evidence_id: string | null; status: string };
+type QuestionDatabaseRecord = { id: string; procedure_case_id: string; field_key: string; question: string; answer: string | null; created_at: string };
 type DraftDatabaseRecord = {
   id: string;
   procedure_case_id: string;
@@ -204,5 +287,8 @@ const mapProcedure = (row: ProcedureRepositoryRecord) => ({
   status: row.status,
   eventDate: row.event_date,
   createdAt: row.created_at,
+  ...(row.employee_name ? { employeeName: row.employee_name } : {}),
+  ...(row.client_name ? { clientName: row.client_name } : {}),
+  dueOn: row.due_on ?? null,
 });
 const mapStatus = (row: { status: string; client_id: string }) => ({ status: row.status, clientId: row.client_id });

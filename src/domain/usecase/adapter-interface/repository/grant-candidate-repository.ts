@@ -3,6 +3,7 @@ export type GrantCourse = { id: string; courseName: string; sourceUrl: string; r
 export type GrantCandidateRecord = {
   id: string;
   clientId: string;
+  clientName?: string;
   courseId: string;
   courseName: string;
   sourceUrl: string;

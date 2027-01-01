@@ -3,7 +3,7 @@ import type { EvidenceRepository } from "../../domain/usecase/adapter-interface/
 import type { UsageBudgetRepository } from "../../domain/usecase/adapter-interface/repository/usage-budget-repository";
 import { buildEvidenceArticleLookup } from "./evidence-article-query";
 import { buildEvidenceMatchQuery, EVIDENCE_FTS_SQL } from "./evidence-fts-query";
-export class D1ConsultationRepository implements ConsultationRepository, EvidenceRepository, UsageBudgetRepository {
+export class D1ConsultationRepository implements ConsultationRepository, UsageBudgetRepository {
   constructor(private readonly db: D1Database) {}
   async findEvidence(query: string) {
     return (await this.db.prepare(EVIDENCE_FTS_SQL).bind(query).all<EvidenceDatabaseRecord>()).results.map(mapEvidence);
@@ -24,13 +24,18 @@ export class D1ConsultationRepository implements ConsultationRepository, Evidenc
         ).results.map(mapEvidence);
   }
   async findByIds(ids: string[]) {
-    if (!ids.length) return (await this.findEvidence("")).map((row) => ({ id: row.id, title: row.title, locator: row.locator, sourceUrl: row.sourceUrl }));
+    if (!ids.length)
+      return (
+        await this.db
+          .prepare("SELECT evidence.id,evidence.title,evidence.locator,evidence.source_url FROM evidence LEFT JOIN evidence_fts ON 0 WHERE 0")
+          .all<EvidenceDatabaseRecord>()
+      ).results.map((row) => ({ id: row.id, title: row.title, locator: row.locator, sourceUrl: row.source_url }));
     return (
       await this.db
-        .prepare(`SELECT id,title,locator,source_url FROM evidence WHERE id IN (${ids.map(() => "?").join(",")})`)
+        .prepare(`SELECT id,title,locator,source_url,body FROM evidence WHERE id IN (${ids.map(() => "?").join(",")})`)
         .bind(...ids)
         .all<EvidenceDatabaseRecord>()
-    ).results.map((row) => ({ id: row.id, title: row.title, locator: row.locator, sourceUrl: row.source_url }));
+    ).results.map(mapEvidence);
   }
   async findUsedNeurons(day: string) {
     return (await this.db.prepare("SELECT neurons FROM ai_usage WHERE day=?").bind(day).first<{ neurons: number }>())?.neurons ?? 0;
@@ -72,8 +77,18 @@ export class D1ConsultationRepository implements ConsultationRepository, Evidenc
   }
   async create(record: Parameters<ConsultationRepository["create"]>[0]) {
     await this.db
-      .prepare("INSERT INTO consultations(id,client_id,subject,status,created_at,updated_at,disposition,reasons_json) VALUES(?,?,?,?,?,?,?,?)")
-      .bind(record.id, record.clientId, record.subject, record.status, record.createdAt, record.updatedAt, record.disposition, JSON.stringify(record.reasons))
+      .prepare("INSERT INTO consultations(id,client_id,subject,status,created_at,updated_at,disposition,reasons_json,topic) VALUES(?,?,?,?,?,?,?,?,?)")
+      .bind(
+        record.id,
+        record.clientId,
+        record.subject,
+        record.status,
+        record.createdAt,
+        record.updatedAt,
+        record.disposition,
+        JSON.stringify(record.reasons),
+        record.topic ?? null,
+      )
       .run();
   }
   async createMessage(record: Parameters<ConsultationRepository["createMessage"]>[0]) {
@@ -94,7 +109,7 @@ export class D1ConsultationRepository implements ConsultationRepository, Evidenc
       .bind(
         record.id,
         record.consultationId,
-        "consultation",
+        record.task ?? "consultation",
         record.model,
         "",
         JSON.stringify(record.evidenceIds),
@@ -107,7 +122,7 @@ export class D1ConsultationRepository implements ConsultationRepository, Evidenc
   async list(clientId: string | null, status: string | null) {
     const result = await this.db
       .prepare(
-        `SELECT id,client_id,subject,status,created_at,updated_at,disposition,reasons_json FROM consultations${clientId || status ? ` WHERE ${[clientId ? "client_id=?" : "", status ? "status=?" : ""].filter(Boolean).join(" AND ")}` : ""}`,
+        `SELECT id,client_id,subject,status,created_at,updated_at,disposition,reasons_json,topic FROM consultations${clientId || status ? ` WHERE ${[clientId ? "client_id=?" : "", status ? "status=?" : ""].filter(Boolean).join(" AND ")}` : ""} ORDER BY created_at DESC,id DESC`,
       )
       .bind(...[clientId, status].filter((value): value is string => Boolean(value)))
       .all<ConsultationDatabaseRecord>();
@@ -115,24 +130,31 @@ export class D1ConsultationRepository implements ConsultationRepository, Evidenc
   }
   async find(id: string) {
     const row = await this.db
-      .prepare("SELECT id,client_id,subject,status,created_at,updated_at,disposition,reasons_json FROM consultations WHERE id=?")
+      .prepare("SELECT id,client_id,subject,status,created_at,updated_at,disposition,reasons_json,topic FROM consultations WHERE id=?")
       .bind(id)
       .first<ConsultationDatabaseRecord>();
-    return row ? mapConsultation(row) : null;
+    if (!row) return null;
+    const question = await this.db
+      .prepare("SELECT body AS question FROM consultation_messages WHERE consultation_id=? AND sender_role='client' ORDER BY created_at LIMIT 1")
+      .bind(id)
+      .first<{ question?: string }>();
+    return mapConsultation({ ...row, question: row.question ?? question?.question });
   }
   async findAnswer(id: string) {
-    const row = await this.db
-      .prepare("SELECT body,confidence,disposition,approved_by FROM answers WHERE consultation_id=?")
-      .bind(id)
-      .first<{ body: string; confidence: number; disposition: string; approved_by: string | null }>();
+    const statement = this.db.prepare("SELECT body,confidence,disposition,approved_by FROM answers WHERE consultation_id=?").bind(id);
+    const rows = await statement.all<{ body: string; confidence: number; disposition: string; approved_by: string | null }>();
+    const row = rows.results[0] ?? (await statement.first<{ body: string; confidence: number; disposition: string; approved_by: string | null }>());
     return row ? { body: row.body, confidence: row.confidence, disposition: row.disposition, approvedBy: row.approved_by } : null;
   }
   async findAgentEvidenceIds(id: string) {
     const row = await this.db
-      .prepare("SELECT evidence_ids_json FROM agent_runs WHERE consultation_id=? ORDER BY created_at DESC LIMIT 1")
-      .bind(id)
+      .prepare("SELECT evidence_ids_json FROM agent_runs WHERE consultation_id=? AND task<>? ORDER BY created_at DESC,id DESC LIMIT 1")
+      .bind(id, "human_edit")
       .first<{ evidence_ids_json: string }>();
     return row?.evidence_ids_json ? (JSON.parse(row.evidence_ids_json) as string[]) : [];
+  }
+  async updateAnswerBody(id: string, body: string) {
+    await this.db.prepare("UPDATE answers SET body=? WHERE consultation_id=?").bind(body, id).run();
   }
   async findEvidenceByIds(ids: string[]) {
     return this.findByIds(ids);
@@ -155,20 +177,25 @@ type ConsultationDatabaseRecord = {
   id: string;
   client_id: string;
   subject: string;
+  question?: string;
   status: string;
   created_at: string;
   updated_at?: string;
   disposition?: string;
   reasons_json?: string;
+  reason?: string;
+  topic?: string | null;
 };
 const mapEvidence = (row: EvidenceDatabaseRecord) => ({ id: row.id, title: row.title, locator: row.locator, sourceUrl: row.source_url, body: row.body });
 const mapConsultation = (row: ConsultationDatabaseRecord) => ({
   id: row.id,
   clientId: row.client_id,
   subject: row.subject,
+  ...(row.question ? { question: row.question } : {}),
   status: row.status,
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   disposition: row.disposition,
-  reasons: row.reasons_json ? (JSON.parse(row.reasons_json) as string[]) : [],
+  reasons: row.reasons_json ? (JSON.parse(row.reasons_json) as string[]) : row.reason ? [row.reason] : [],
+  ...(row.topic !== null && row.topic !== undefined ? { topic: row.topic } : {}),
 });

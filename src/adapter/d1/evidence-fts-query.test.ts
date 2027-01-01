@@ -120,4 +120,14 @@ describe("D1ConsultationRepository.search", () => {
     await expect(repository.search("あいうえお")).resolves.toEqual([]);
     expect(prepare).not.toHaveBeenCalled();
   });
+
+  it("treats punctuation-only and short-word questions as no evidence match", async () => {
+    const prepare = vi.fn();
+    const repository = new D1ConsultationRepository({ prepare } as unknown as D1Database);
+    for (const input of ["。、!?", "a"]) {
+      expect(buildEvidenceMatchQuery(input)).toBeNull();
+      await expect(repository.search(input)).resolves.toEqual([]);
+    }
+    expect(prepare).not.toHaveBeenCalled();
+  });
 });

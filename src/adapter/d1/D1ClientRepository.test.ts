@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { migratedDatabaseImage } from "../../migrated-database-template";
 import { D1ClientRepository } from "./D1ClientRepository";
 
-type Statement = { get(...values: unknown[]): unknown; run(...values: unknown[]): unknown };
+type Statement = { get(...values: unknown[]): unknown; all(...values: unknown[]): unknown[]; run(...values: unknown[]): unknown };
 type Database = {
   exec(sql: string): void;
   prepare(sql: string): Statement;
@@ -22,6 +22,9 @@ function migrated() {
         bind(...next: unknown[]) {
           values = next;
           return statement;
+        },
+        async all<T>() {
+          return { results: database.prepare(sql).all(...values) as T[] };
         },
         async first<T>() {
           return (database.prepare(sql).get(...values) as T | undefined) ?? null;

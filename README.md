@@ -5,7 +5,6 @@ Backend and deployment for the labor-office AI agent MVP (Cloudflare Workers, Ho
 ## Local run
 
 Set `BASIC_AUTH_USERNAME` and `BASIC_AUTH_PASSWORD`, then run `npx wrangler dev`.
-Apply `migrations/0001_init.sql` and the numbered migrations to the local D1 database. The demo seed is applied manually by the operator with `npm run seed:demo`; it contains fictional data only.
 
 Consultation drafts and article candidates both use Workers AI `@cf/google/gemma-4-26b-a4b-it`, and no Anthropic key is needed. Each call reserves 1,000 output tokens and an input bound taken from the prompt's UTF-8 byte length, because each token covers at least one UTF-8 byte. A consultation whose subject and body alone make the input token bound exceed `CONSULTATION_MAX_INPUT_TOKENS` (8,000 tokens) is rejected with `400 input_too_long` before any model call. The bound is the prompt's UTF-8 byte length plus a 512-byte template allowance, because each token covers at least one UTF-8 byte. Workers AI token counts come from the response `usage` object and are converted to Neurons using the model's published input and output token rates and recorded in the daily UTC budget. The free daily cap is 10,000 Neurons. Rates come from the [Workers AI pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
 
@@ -21,15 +20,11 @@ Each Workers AI response must report input and output token usage. Both the dail
 
 ## 個人データの利用目的
 
-<p>労務相談への回答、入退社等の手続き案の作成、期限管理、根拠資料の表示およびAI品質評価のために利用します。このMVPは架空データのみを扱います。利用目的と取り扱い方針を表示し、同意を記録してから個人データを書き込みます。</p>
+<p>労務相談への回答、入退社等の手続き案の作成、期限管理、根拠資料の表示およびAI品質評価のために利用します。この試作では、架空データではなく、顧問先から提供された実際の個人データのみを、労務相談への回答案作成、入退社等の手続き案作成、期限管理、根拠資料の表示およびAI品質評価のために取り扱います。利用目的と取り扱い方針を表示し、同意を記録してから個人データを書き込みます。</p>
 
 ## Authentication and tenancy
 
 `BASIC_AUTH_USERNAME` and `BASIC_AUTH_PASSWORD` identify the office. Optional `CLIENT_CREDENTIALS` is a JSON array of `username`, `password`, and `clientId` objects for client principals. Client principals are restricted to their own client and cannot approve records.
-
-## Demo seed
-
-`npm run seed:demo` writes fictional demo data to the local D1 database. Production seeding requires the explicit `npm run seed:demo:production` command.
 
 ## Evaluation
 

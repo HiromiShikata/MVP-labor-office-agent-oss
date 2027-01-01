@@ -1,0 +1,5 @@
+-- Company: https://example.com/; question: https://www.startup-roudou.mhlw.go.jp/qa/zigyonushi/yukyu/q1.html
+INSERT OR IGNORE INTO clients (id, name, prefecture, municipality, industry, employee_band, created_at) VALUES ("e2e-sample-client", "架空商事株式会社", "東京都", "港区", "ソフトウェア開発", "", "2026-01-01T00:00:00Z");
+INSERT OR IGNORE INTO consultations (id, client_id, subject, status, created_at, updated_at) VALUES ("e2e-consultation", "e2e-sample-client", "年次有給休暇はどのような場合に、何日与えなければならないのでしょうか？", "needs_review", "2026-01-01T00:00:00Z", "2026-01-01T00:00:00Z");
+INSERT OR IGNORE INTO consultation_messages (id, consultation_id, sender_role, body, created_at) VALUES ("e2e-message", "e2e-consultation", "client", "年次有給休暇はどのような場合に、何日与えなければならないのでしょうか？　また、どのような点に留意すればよいのでしょうか？", "2026-01-01T00:00:00Z");
+INSERT OR IGNORE INTO procedure_cases (id, client_id, employee_id, kind, status, event_date, created_at) VALUES ("e2e-procedure", "e2e-sample-client", NULL, "social_insurance_acquisition", "collecting_info", NULL, "2026-01-01T00:00:00Z");

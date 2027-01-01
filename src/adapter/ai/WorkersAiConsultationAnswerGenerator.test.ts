@@ -8,7 +8,7 @@ const input = { subject: "休暇", body: "日数は?", evidence: [{ id: "e1", ti
 describe("WorkersAiConsultationAnswerGenerator", () => {
   it("sends the structured prompt and maps the response and usage", async () => {
     const run = vi.fn().mockResolvedValue({
-      response: JSON.stringify({ body: "回答", confidence: 0.9, citedEvidenceIds: ["e1"] }),
+      response: JSON.stringify({ body: "回答", topic: "休暇", confidence: 0.9, citedEvidenceIds: ["e1"] }),
       usage: { prompt_tokens: 120, completion_tokens: 40 },
     });
     const generator = new WorkersAiConsultationAnswerGenerator({ run });
@@ -24,6 +24,7 @@ describe("WorkersAiConsultationAnswerGenerator", () => {
     expect(answer).toMatchObject({
       model: WORKERS_AI_CONSULTATION_MODEL,
       body: "回答",
+      topic: "休暇",
       confidence: 0.9,
       citedEvidenceIds: ["e1"],
       inputTokens: 120,

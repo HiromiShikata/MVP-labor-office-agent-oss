@@ -185,8 +185,6 @@ const officeRoutes: Array<{ method: string; path: string; body?: unknown }> = [
   { method: "POST", path: "/api/grant-candidates/generate", body: {} },
   { method: "POST", path: "/api/consultations/consultation-c1/approve", body: {} },
   { method: "POST", path: "/api/procedures/bulk-approve", body: { procedureCaseIds: ["procedure-c1"] } },
-  { method: "GET", path: "/api/consents" },
-  { method: "POST", path: "/api/consents", body: {} },
 ];
 
 describe("client-company user API scope", { timeout: 120000 }, () => {
@@ -462,6 +460,42 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
       expect(body.procedureCase.id).toBe("procedure-c1");
     });
 
+    it("records consent for its own client with the session user and reads consent", async () => {
+      const { db, database } = await seed();
+      const cookie = await loginCookie(db, clientUserEmail);
+      const noticeVersion = (database.prepare("SELECT notice_version FROM consents WHERE client_id=?").get("client-c1") as { notice_version: string })
+        .notice_version;
+      const recorded = await request(db, cookie, "POST", "/api/consents", {
+        clientId: "client-c1",
+        noticeVersion,
+        consentedBy: "spoofed-user",
+      });
+      expect(recorded.status).toBe(201);
+      expect(await recorded.json()).toMatchObject({ clientId: "client-c1", noticeVersion, consentedBy: "client-user" });
+      expect((database.prepare("SELECT consented_by FROM consents WHERE client_id=?").get("client-c1") as { consented_by: string }).consented_by).toBe(
+        "client-user",
+      );
+      const read = await request(db, cookie, "GET", "/api/consents?clientId=client-c1");
+      expect(read.status).toBe(200);
+    });
+
+    it("requests review for its own consultation", async () => {
+      const { db } = await seed();
+      const cookie = await loginCookie(db, clientUserEmail);
+      const response = await request(db, cookie, "POST", "/api/consultations/consultation-c1/review-request", {});
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ id: "consultation-c1", status: "review_requested" });
+    });
+
+    it("answers missing information for its own procedure", async () => {
+      const { db, database } = await seed();
+      database.prepare("UPDATE procedure_cases SET status=?, kind=? WHERE id=?").run("collecting_info", "social_insurance_acquisition", "procedure-c1");
+      const cookie = await loginCookie(db, clientUserEmail);
+      const response = await request(db, cookie, "POST", "/api/procedures/procedure-c1/answer", { answers: { displayName: "Employee C1" } });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ procedure: { id: "procedure-c1" } });
+    });
+
     it("lists only the employees of its own client with the list fields and without pay or insurance", async () => {
       const { db, database } = await seed();
       insertEmployee(database, "employee-c1-full", "client-c1", "Full employee");
@@ -518,6 +552,49 @@ describe("client-company user API scope", { timeout: 120000 }, () => {
       const results: Refusal[] = [];
       for (const path of paths) results.push(await refusalOf("GET", path, await request(db, cookie, "GET", path)));
       expect(results.filter((refusal) => refusal.status !== 403 && refusal.status !== 404)).toEqual([]);
+    });
+
+    it("refuses consent, review requests, and procedure answers for another client without writing", async () => {
+      const { db, database } = await seed();
+      const cookie = await loginCookie(db, clientUserEmail);
+      const noticeVersion = (database.prepare("SELECT notice_version FROM consents WHERE client_id=?").get("client-c1") as { notice_version: string })
+        .notice_version;
+      const results: Refusal[] = [];
+      const initial = {
+        consents: (database.prepare("SELECT COUNT(*) AS count FROM consents").get() as { count: number }).count,
+        consultations: new Map(
+          ["consultation-c2", "consultation-b"].map((id) => [
+            id,
+            (database.prepare("SELECT status FROM consultations WHERE id=?").get(id) as { status: string }).status,
+          ]),
+        ),
+        procedures: new Map(
+          ["procedure-c2", "procedure-b"].map((id) => [
+            id,
+            (database.prepare("SELECT status FROM procedure_cases WHERE id=?").get(id) as { status: string }).status,
+          ]),
+        ),
+      };
+      for (const [clientId, consultationId, procedureId] of [
+        ["client-c2", "consultation-c2", "procedure-c2"],
+        ["client-b", "consultation-b", "procedure-b"],
+      ]) {
+        const operations = [
+          { method: "POST", path: "/api/consents", body: { clientId, noticeVersion, consentedBy: "client-user" } },
+          { method: "GET", path: `/api/consents?clientId=${clientId}`, body: undefined },
+          { method: "POST", path: `/api/consultations/${consultationId}/review-request`, body: {} },
+          { method: "POST", path: `/api/procedures/${procedureId}/answer`, body: { answers: { displayName: "Other client employee" } } },
+        ];
+        for (const operation of operations)
+          results.push(await refusalOf(operation.method, operation.path, await request(db, cookie, operation.method, operation.path, operation.body)));
+      }
+      expect(results.filter(({ route }) => route.startsWith("GET /api/consents?")).map(({ status }) => status)).toEqual([403, 403]);
+      expect(results.every((refusal) => refusal.status === 403 || refusal.status === 404)).toBe(true);
+      expect((database.prepare("SELECT COUNT(*) AS count FROM consents").get() as { count: number }).count).toBe(initial.consents);
+      for (const [id, status] of initial.consultations)
+        expect((database.prepare("SELECT status FROM consultations WHERE id=?").get(id) as { status: string }).status).toBe(status);
+      for (const [id, status] of initial.procedures)
+        expect((database.prepare("SELECT status FROM procedure_cases WHERE id=?").get(id) as { status: string }).status).toBe(status);
     });
 
     it("refuses every office route on reads and writes", async () => {

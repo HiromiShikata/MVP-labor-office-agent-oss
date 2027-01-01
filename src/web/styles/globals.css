@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+:root {
+  --color-background: #f8fafc;
+  --color-foreground: #172b3a;
+  --color-card: #ffffff;
+  --color-primary: #245b8f;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #e8eef3;
+  --color-secondary-foreground: #263746;
+  --color-muted: #eef2f5;
+  --color-muted-foreground: #475569;
+  --color-accent: #e7f0f8;
+  --color-accent-foreground: #1d4e75;
+  --color-border: #cbd5e1;
+  --color-sidebar: #f1f5f9;
+  --color-warning: #854d0e;
+  --color-warning-background: #fef3c7;
+  --color-info: #075985;
+  --color-info-background: #e0f2fe;
+  --color-success: #166534;
+  --color-success-background: #dcfce7;
+  --color-status-pending: #854d0e;
+  --color-status-done: #166534;
+  --color-status-info: #075985;
+  --radius: 8px;
+  --spacing-unit: 4px;
+  --font-family: "Noto Sans JP", sans-serif;
+  --font-size: 14px;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-family);
+  font-size: var(--font-size);
+  line-height: 20px;
+}
+
+@layer components {
+  .selection-checkbox {
+    display: block;
+    width: 16px;
+    height: 16px;
+    appearance: none;
+    border: 1px solid var(--color-border);
+    border-radius: 4px;
+    background: var(--color-card);
+  }
+
+  .selection-checkbox:checked {
+    border-color: var(--color-primary);
+    background: var(--color-primary)
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E")
+      center no-repeat;
+  }
+}

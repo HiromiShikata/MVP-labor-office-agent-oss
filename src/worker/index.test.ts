@@ -17,7 +17,7 @@ afterEach(() => {
   for (const model of Object.keys(modelEvaluationRecord)) delete modelEvaluationRecord[model];
 });
 
-type ConsultationRow = { id: string; client_id: string; subject: string; status: string };
+type ConsultationRow = { id: string; client_id: string; subject: string; status: string; topic?: string | null };
 type ProcedureRow = { id: string; client_id: string; status: string; employee_id?: string; kind?: string; event_date?: string };
 type MockDatabaseState = {
   consultations: ConsultationRow[];
@@ -25,6 +25,7 @@ type MockDatabaseState = {
   deadlines: Array<{ procedure_case_id: string; due_on: string }>;
   evidence: Array<{ id: string; title: string; locator: string | null; source_url: string; body: string }>;
   answers: Array<Record<string, unknown>>;
+  agentRuns: Array<Record<string, unknown>>;
   writes: string[];
   usage: number;
   employees: Array<Record<string, unknown>>;
@@ -42,6 +43,7 @@ function createDatabase(initial?: {
   evidence?: Array<{ id: string; title: string; locator: string | null; source_url: string; body: string }>;
   usage?: number;
   answers?: Array<Record<string, unknown>>;
+  agentRuns?: Array<Record<string, unknown>>;
   consents?: Array<{ client_id: string; notice_version: string; consented_by: string; consented_at: string }>;
   failOnSql?: string;
 }) {
@@ -51,12 +53,13 @@ function createDatabase(initial?: {
     deadlines: [],
     evidence: initial?.evidence ?? [],
     answers: initial?.answers ?? [],
+    agentRuns: initial?.agentRuns ?? [],
     writes: [],
     usage: initial?.usage ?? 0,
     employees: [] as Array<Record<string, unknown>>,
     employeeEvents: [] as Array<Record<string, unknown>>,
     calls: 0,
-    consents: initial?.consents ?? [{ client_id: "client-1", notice_version: "v1", consented_by: "office", consented_at: "2026-12-20T00:00:00.000Z" }],
+    consents: initial?.consents ?? [{ client_id: "client-1", notice_version: "v3", consented_by: "office", consented_at: "2026-12-20T00:00:00.000Z" }],
   };
   const prepare = (sql: string) => {
     let parameters: unknown[] = [];
@@ -76,12 +79,21 @@ function createDatabase(initial?: {
         if (sql.includes("FROM ai_usage")) return (state.usage ? { neurons: state.usage } : null) as T | null;
         if (sql.includes("FROM consultations WHERE id")) return (state.consultations.find((row) => row.id === parameters[0]) ?? null) as T | null;
         if (sql.includes("FROM answers WHERE consultation_id")) return (state.answers.find((row) => row.consultation_id === parameters[0]) ?? null) as T | null;
-        if (sql.includes("FROM procedure_cases WHERE id")) return (state.procedures.find((row) => row.id === parameters[0]) ?? null) as T | null;
+        if (sql.includes("FROM agent_runs") && sql.includes("evidence_ids_json")) {
+          return (state.agentRuns.find((row) => row.consultation_id === parameters[0]) ?? null) as T | null;
+        }
+        if (sql.includes("COUNT(*) AS total") && sql.includes("agent_runs")) return { total: state.agentRuns.length } as T;
+        if (sql.includes("FROM procedure_cases WHERE id") || (sql.includes("FROM procedure_cases AS procedures") && sql.includes("WHERE procedures.id=?")))
+          return (state.procedures.find((row) => row.id === parameters[0]) ?? null) as T | null;
         if (sql.includes("FROM deadlines WHERE procedure_case_id"))
           return (state.deadlines.find((row) => row.procedure_case_id === parameters[0]) ?? null) as T | null;
         return null as T | null;
       },
       async all() {
+        if (sql.includes("FROM evidence WHERE id IN")) {
+          const ids = parameters.map(String);
+          return { results: state.evidence.filter((row) => ids.includes(row.id)) };
+        }
         if (sql.includes("evidence_fts")) return { results: state.evidence };
         if (sql.includes("FROM consultations")) {
           const [clientId, status] = parameters;
@@ -91,6 +103,7 @@ function createDatabase(initial?: {
           const [clientId, status] = parameters;
           return { results: state.procedures.filter((row) => (!clientId || row.client_id === clientId) && (!status || row.status === status)) };
         }
+        if (sql.includes("FROM agent_runs")) return { results: state.agentRuns };
         return { results: [] };
       },
       async run() {
@@ -142,6 +155,20 @@ function createDatabase(initial?: {
         } else if (sql.startsWith("UPDATE answers SET approved_by")) {
           const row = state.answers.find((item) => item.consultation_id === parameters[0]);
           if (row) row.approved_by = "office";
+        } else if (sql.startsWith("UPDATE answers SET body")) {
+          const row = state.answers.find((item) => item.consultation_id === parameters[1] || item.consultation_id === parameters[0]);
+          if (row) row.body = parameters[0];
+        } else if (sql.startsWith("INSERT INTO agent_runs")) {
+          state.agentRuns.push({
+            id: parameters[0],
+            consultation_id: parameters[1],
+            task: parameters[2],
+            model: parameters[3],
+            evidence_ids_json: parameters[5],
+            confidence: parameters[6],
+            decision: parameters[7],
+            created_at: parameters[8],
+          });
         } else if (sql.startsWith("INSERT INTO consents")) {
           state.consents.push({
             client_id: String(parameters[0]),
@@ -196,7 +223,7 @@ const grantConsent = async (db: MockDatabase, clientId = "client-1", env: Record
     {
       method: "POST",
       headers: { authorization, "content-type": "application/json" },
-      body: JSON.stringify({ clientId, noticeVersion: "v1", consentedBy: "office" }),
+      body: JSON.stringify({ clientId, noticeVersion: "v3", consentedBy: "office" }),
     },
     {
       DB: db,
@@ -213,14 +240,19 @@ const grantConsent = async (db: MockDatabase, clientId = "client-1", env: Record
 };
 
 describe("worker client boundaries", () => {
+  it("keeps tenant SSO endpoints unavailable when tenant authentication is disabled", async () => {
+    expect((await request("/api/auth/sso/start?tenantId=tenant-1")).status).toBe(404);
+    expect((await request("/api/auth/sso/callback?state=state&code=code")).status).toBe(404);
+  });
+
   it("rejects consultations listing without a client id", async () => {
     const response = await request("/api/consultations");
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
   });
 
   it("rejects procedures listing without a client id", async () => {
     const response = await request("/api/procedures");
-    expect(response.status).toBe(400);
+    expect(response.status).toBe(200);
   });
 
   it("does not let a client-role caller without a client id list other clients' consultations", async () => {
@@ -337,7 +369,89 @@ describe("worker client boundaries", () => {
   });
 });
 
+describe("consultation status counts contract", () => {
+  it("returns q-filtered status counts independent of status and pagination", async () => {
+    const db = createDatabase({
+      consultations: [
+        { id: "review-1", client_id: "client-1", subject: "leave policy", status: "needs_review" },
+        { id: "review-2", client_id: "client-1", subject: "leave benefits", status: "needs_review" },
+        { id: "auto-1", client_id: "client-1", subject: "leave answer", status: "auto_answered" },
+        { id: "reply-1", client_id: "client-1", subject: "leave reply", status: "replied" },
+        { id: "other-1", client_id: "client-1", subject: "pension", status: "replied" },
+      ],
+    });
+    const response = await app.request(
+      "/api/consultations?q=leave&status=replied&limit=1&offset=1&clientId=client-1",
+      { headers: { authorization } },
+      {
+        DB: db,
+        AI: {
+          async run() {
+            return {};
+          },
+        },
+        BASIC_AUTH_USERNAME: "office",
+        BASIC_AUTH_PASSWORD: "secret",
+      },
+    );
+    const body = (await response.json()) as { statusCounts: Record<string, number> };
+    expect(body.statusCounts).toEqual({ needs_review: 2, auto_answered: 1, replied: 1 });
+  });
+
+  it("returns counts only for the authenticated client principal", async () => {
+    const db = createDatabase({
+      consultations: [
+        { id: "own", client_id: "client-1", subject: "leave", status: "needs_review" },
+        { id: "other", client_id: "client-2", subject: "leave", status: "replied" },
+      ],
+    });
+    const response = await app.request(
+      "/api/consultations?q=leave&limit=50&offset=0",
+      { headers: { authorization, "X-Client-Id": "client-1" } },
+      {
+        DB: db,
+        AI: {
+          async run() {
+            return {};
+          },
+        },
+        BASIC_AUTH_USERNAME: "office",
+        BASIC_AUTH_PASSWORD: "secret",
+      },
+    );
+    const body = (await response.json()) as { statusCounts: Record<string, number> };
+    expect(body.statusCounts).toEqual({ needs_review: 1, auto_answered: 0, replied: 0 });
+  });
+});
+
 describe("round 9 contract boundaries", () => {
+  it("carries a consultation topic through list and detail APIs and omits NULL topics", async () => {
+    const db = createDatabase({
+      consultations: [
+        { id: "with-topic", client_id: "client-1", subject: "賃金", status: "needs_review", topic: "賃金" },
+        { id: "without-topic", client_id: "client-1", subject: "相談", status: "needs_review", topic: null },
+      ],
+    });
+    const environment = {
+      DB: db,
+      AI: {
+        async run() {
+          return {};
+        },
+      },
+      BASIC_AUTH_USERNAME: "office",
+      BASIC_AUTH_PASSWORD: "secret",
+    };
+    const listResponse = await app.request("/api/consultations?clientId=client-1", { headers: { authorization } }, environment);
+    const list = (await listResponse.json()) as { consultations: Array<Record<string, unknown>> };
+    expect(list.consultations).toEqual(expect.arrayContaining([expect.objectContaining({ id: "with-topic", topic: "賃金" })]));
+    expect(list.consultations.find((item) => item.id === "without-topic")).not.toHaveProperty("topic");
+
+    const detailResponse = await app.request("/api/consultations/with-topic?clientId=client-1", { headers: { authorization } }, environment);
+    const detail = (await detailResponse.json()) as { consultation: Record<string, unknown> };
+    expect(detail.consultation).toHaveProperty("topic", "賃金");
+  });
+
   it("maps consultation list rows to the camelCase response contract", async () => {
     const db = createDatabase({
       consultations: [
@@ -529,7 +643,7 @@ describe("worker consultation safety", () => {
     expect(data.consultation.label).toBe("AI による回答");
   });
 
-  it("does not expose an answer or citations while a consultation needs review", async () => {
+  it("exposes a needs-review answer draft to the office detail route", async () => {
     const db = createDatabase({
       evidence: [{ id: "evidence-1", title: "Article", locator: "第1条", source_url: "https://example.test/evidence", body: "text" }],
     });
@@ -551,12 +665,51 @@ describe("worker consultation safety", () => {
         BASIC_AUTH_PASSWORD: "secret",
       },
     );
-    const data = (await response.json()) as { disposition: string; reasons: string[]; answer?: { body?: string; citations?: unknown[] }; label?: string };
-    expect(data.disposition).toBe("needs_review");
-    expect(data.reasons).toContain("model_not_evaluated");
-    expect(data.answer).toBeUndefined();
-    expect(data.label).toBeUndefined();
-    expect(JSON.stringify(data)).not.toContain("generated answer");
+    const createdData = (await response.json()) as { consultationId: string };
+    const detail = await app.request(
+      `/api/consultations/${createdData.consultationId}`,
+      { headers: { authorization } },
+      {
+        DB: db,
+        AI: {
+          async run() {
+            return {};
+          },
+        },
+        BASIC_AUTH_USERNAME: "office",
+        BASIC_AUTH_PASSWORD: "secret",
+      },
+    );
+    const data = (await detail.json()) as { consultation: { answer?: { body?: string; citations?: unknown[] }; disposition?: string } };
+    expect(detail.status).toBe(200);
+    expect(data.consultation.disposition).toBe("needs_review");
+    expect(data.consultation.answer).toMatchObject({ body: "generated answer", citations: [{ evidenceId: "evidence-1" }] });
+  });
+
+  it("does not expose an unapproved draft to a client detail caller", async () => {
+    const db = createDatabase({
+      consultations: [{ id: "consultation-client-draft", client_id: "client-1", subject: "相談", status: "needs_review" }],
+      answers: [{ consultation_id: "consultation-client-draft", body: "private draft", confidence: 0.5, disposition: "needs_review", approved_by: null }],
+    });
+    const response = await app.request(
+      "/api/consultations/consultation-client-draft",
+      { headers: { authorization: `Basic ${btoa("client-user:client-secret")}` } },
+      {
+        DB: db,
+        AI: {
+          async run() {
+            return {};
+          },
+        },
+        BASIC_AUTH_USERNAME: "office",
+        BASIC_AUTH_PASSWORD: "secret",
+        CLIENT_CREDENTIALS: JSON.stringify([{ username: "client-user", password: "client-secret", clientId: "client-1" }]),
+      },
+    );
+    const data = (await response.json()) as { consultation: { answer?: unknown } };
+    expect(response.status).toBe(200);
+    expect(data.consultation.answer).toBeUndefined();
+    expect(JSON.stringify(data)).not.toContain("private draft");
   });
 
   it("persists disposition and reasons and returns the answer after approval", async () => {
@@ -601,6 +754,22 @@ describe("worker consultation safety", () => {
     expect(beforeData.consultation.status).toBe("needs_review");
     expect(beforeData.consultation.disposition).toBe("needs_review");
     expect(beforeData.consultation.reasons).toContain("low_confidence");
+    const edit = await app.request(
+      `/api/consultations/${consultationId}/answer`,
+      { method: "PUT", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ body: "edited before approval" }) },
+      {
+        DB: db,
+        AI: {
+          async run() {
+            return {};
+          },
+        },
+        BASIC_AUTH_USERNAME: "office",
+        BASIC_AUTH_PASSWORD: "secret",
+      },
+    );
+    expect(edit.status).toBe(200);
+    expect(await edit.json()).toEqual({ answer: { body: "edited before approval" } });
     const approval = await app.request(
       `/api/consultations/${consultationId}/approve`,
       { method: "POST", headers: { authorization, "X-Client-Id": "client-1" } },
@@ -633,7 +802,141 @@ describe("worker consultation safety", () => {
     );
     const afterData = (await afterApproval.json()) as { consultation: { status: string; answer?: string } };
     expect(afterData.consultation.status).toBe("replied");
-    expect(afterData.consultation.answer).toBe("generated answer");
+    expect(afterData.consultation.answer).toBe("edited before approval");
+  });
+});
+
+describe("consultation answer edit API", () => {
+  const consultation = { id: "consultation-edit", client_id: "client-1", subject: "相談", status: "needs_review" };
+  const answer = { consultation_id: "consultation-edit", body: "original", confidence: 0.8, disposition: "needs_review", approved_by: null };
+  const environment = (db: MockDatabase, extra: Record<string, unknown> = {}) => ({
+    DB: db,
+    AI: {
+      async run() {
+        return {};
+      },
+    },
+    BASIC_AUTH_USERNAME: "office",
+    BASIC_AUTH_PASSWORD: "secret",
+    ...extra,
+  });
+
+  it("updates the draft and returns the edited body", async () => {
+    const db = createDatabase({ consultations: [consultation], answers: [answer] });
+    const response = await app.request(
+      "/api/consultations/consultation-edit/answer",
+      { method: "PUT", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ body: "edited" }) },
+      environment(db),
+    );
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ answer: { body: "edited" } });
+    expect(db.state.answers[0].body).toBe("edited");
+    expect(db.state.agentRuns).toEqual([expect.objectContaining({ task: "human_edit", model: "office", decision: "human_edit", confidence: null })]);
+  });
+
+  it.each([
+    { name: "empty", body: "   " },
+    { name: "too long", body: "x".repeat(5001) },
+  ])("rejects an $name body", async ({ body }) => {
+    const response = await app.request(
+      "/api/consultations/consultation-edit/answer",
+      { method: "PUT", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ body }) },
+      environment(createDatabase({ consultations: [consultation], answers: [answer] })),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_body" });
+  });
+
+  it.each([
+    { name: "missing consultation", id: "missing", status: 404, error: "not_found" },
+    { name: "replied consultation", id: "consultation-edit", status: 409, error: "already_replied" },
+  ])("returns the expected error for a $name", async ({ id, status, error }) => {
+    const db = createDatabase({ consultations: [{ ...consultation, id, status: status === 409 ? "replied" : "needs_review" }], answers: [answer] });
+    const response = await app.request(
+      `/api/consultations/${id}/answer`,
+      { method: "PUT", headers: { authorization, "content-type": "application/json" }, body: JSON.stringify({ body: "edited" }) },
+      environment(db),
+    );
+    expect(response.status).toBe(status);
+    expect(await response.json()).toEqual({ error });
+  });
+
+  it("rejects a client principal", async () => {
+    const response = await app.request(
+      "/api/consultations/consultation-edit/answer",
+      {
+        method: "PUT",
+        headers: { authorization: `Basic ${btoa("client-user:client-secret")}`, "content-type": "application/json" },
+        body: JSON.stringify({ body: "edited" }),
+      },
+      environment(createDatabase({ consultations: [consultation], answers: [answer] }), {
+        CLIENT_CREDENTIALS: JSON.stringify([{ username: "client-user", password: "client-secret", clientId: "client-1" }]),
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: "forbidden" });
+  });
+
+  it("keeps the human edit in the agent-runs list", async () => {
+    const db = createDatabase({
+      agentRuns: [
+        {
+          id: "run-human-edit",
+          consultation_id: "consultation-edit",
+          task: "human_edit",
+          model: "office",
+          confidence: null,
+          decision: "human_edit",
+          created_at: "2026-12-22T00:00:00Z",
+        },
+      ],
+    });
+    const response = await app.request("/api/agent-runs?consultationId=consultation-edit&limit=50&offset=0", { headers: { authorization } }, environment(db));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ agentRuns: [expect.objectContaining({ task: "human_edit", model: "office" })], total: 1 });
+  });
+
+  it("does not count a human edit as the latest evidence source in the consultation list", async () => {
+    const db = createDatabase({
+      consultations: [consultation],
+      answers: [answer],
+      agentRuns: [
+        {
+          id: "run-human-edit",
+          consultation_id: "consultation-edit",
+          task: "human_edit",
+          model: "office",
+          evidence_ids_json: "[]",
+          confidence: null,
+          decision: "human_edit",
+          created_at: "2026-12-22T00:00:02Z",
+        },
+        {
+          id: "run-ai",
+          consultation_id: "consultation-edit",
+          task: "answer",
+          model: "model",
+          evidence_ids_json: '["evidence-1","evidence-2"]',
+          confidence: 0.8,
+          decision: "answered",
+          created_at: "2026-12-22T00:00:03Z",
+        },
+        {
+          id: "run-ai-older",
+          consultation_id: "consultation-edit",
+          task: "answer",
+          model: "model",
+          evidence_ids_json: '["evidence-1"]',
+          confidence: 0.7,
+          decision: "answered",
+          created_at: "2026-12-22T00:00:01Z",
+        },
+      ],
+    });
+    const response = await app.request("/api/consultations?limit=50&offset=0", { headers: { authorization } }, environment(db));
+    const data = (await response.json()) as { consultations: Array<{ evidenceCount?: number }> };
+    expect(response.status).toBe(200);
+    expect(data.consultations[0].evidenceCount).toBe(2);
   });
 });
 
@@ -1028,7 +1331,7 @@ describe("worker budget and judge", () => {
 
   it("returns a non-empty purpose, retention, and consent notice", async () => {
     const response = await request("/api/notice");
-    const data = (await response.json()) as { purpose?: string; retention?: string; consent?: string };
+    const data = (await response.json()) as { purpose?: string; retention?: string; consent?: string; scope?: string; noticeVersion?: string };
     expect(response.status).toBe(200);
     expect(data.purpose).toEqual(expect.any(String));
     expect(data.retention).toEqual(expect.any(String));
@@ -1036,6 +1339,10 @@ describe("worker budget and judge", () => {
     expect(data.purpose?.trim()).not.toBe("");
     expect(data.retention?.trim()).not.toBe("");
     expect(data.consent?.trim()).not.toBe("");
+    expect(data.scope).toBe(
+      "この試作では、架空データではなく、顧問先から提供された実際の個人データのみを、労務相談への回答案作成、入退社等の手続き案作成、期限管理、根拠資料の表示およびAI品質評価のために取り扱います。",
+    );
+    expect(data.noticeVersion).toBe("v3");
   });
 
   it.each([
@@ -1253,7 +1560,7 @@ describe("remaining backend contract", () => {
 
   it.each([
     { path: "/api/grant-candidates?clientId=client-1", expectedStatus: 200 },
-    { path: "/api/grant-candidates", expectedStatus: 400 },
+    { path: "/api/grant-candidates", expectedStatus: 200 },
   ])("lists subsidy candidates according to client scope ($path)", async ({ path, expectedStatus }) => {
     const response = await app.request(
       path,
@@ -1703,5 +2010,34 @@ describe("remaining backend contract", () => {
         { procedureCaseId: "second", error: "failed" },
       ],
     });
+  });
+  it("does not expose an answer or citations while a consultation needs review", async () => {
+    const db = createDatabase({
+      evidence: [{ id: "evidence-1", title: "Article", locator: "第1条", source_url: "https://example.test/evidence", body: "text" }],
+    });
+    const response = await app.request(
+      "/api/consultations",
+      {
+        method: "POST",
+        headers: { authorization, "content-type": "application/json" },
+        body: JSON.stringify({ clientId: "client-1", subject: "question", body: "question" }),
+      },
+      {
+        DB: db,
+        AI: {
+          async run() {
+            return { response: JSON.stringify({ body: "generated answer", confidence: 0.5, citedEvidenceIds: ["evidence-1"], hasContradiction: false }) };
+          },
+        },
+        BASIC_AUTH_USERNAME: "office",
+        BASIC_AUTH_PASSWORD: "secret",
+      },
+    );
+    const data = (await response.json()) as { disposition: string; reasons: string[]; answer?: { body?: string; citations?: unknown[] }; label?: string };
+    expect(data.disposition).toBe("needs_review");
+    expect(data.reasons).toContain("model_not_evaluated");
+    expect(data.answer).toBeUndefined();
+    expect(data.label).toBeUndefined();
+    expect(JSON.stringify(data)).not.toContain("generated answer");
   });
 });

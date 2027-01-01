@@ -191,13 +191,48 @@ export const seed = async () => {
       "answer",
       "[]",
     );
-  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v1", "target-view", now);
+  database
+    .prepare("INSERT INTO answers(id,consultation_id,body,confidence,disposition,approved_by,created_at) VALUES (?,?,?,?,?,?,?)")
+    .run("answer-tenant-a", "consultation-tenant-a", "Answer", 0.9, "answer", null, now);
+  database
+    .prepare("INSERT INTO employees(id,client_id,display_name,hired_on,employment_type) VALUES (?,?,?,?,?)")
+    .run("employee-tenant-a", "client-a", "Employee A", "2026-12-01", "full_time");
+  database
+    .prepare("INSERT INTO evidence(id,kind,title,source_url,source_version,fetched_at,body) VALUES (?,?,?,?,?,?,?)")
+    .run("evidence-tenant-a", "law", "Evidence A", "https://example.com/evidence-a", "v1", now, "Evidence body");
+  database
+    .prepare(
+      "INSERT INTO agent_runs(id,consultation_id,procedure_case_id,task,model,input_hash,evidence_ids_json,confidence,decision,created_at) VALUES (?,?,?,?,?,?,?,?,?,?),(?,?,?,?,?,?,?,?,?,?)",
+    )
+    .run(
+      "agent-run-tenant-a",
+      "consultation-tenant-a",
+      null,
+      "answer",
+      "model",
+      "hash-a",
+      "[]",
+      0.9,
+      "answer",
+      now,
+      "agent-run-hidden",
+      "consultation-hidden",
+      null,
+      "answer",
+      "model",
+      "hash-hidden",
+      "[]",
+      0.9,
+      "answer",
+      now,
+    );
+  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v3", "target-view", now);
   database
     .prepare("INSERT INTO procedure_cases(id,client_id,employee_id,kind,status,event_date,created_at) VALUES (?,?,?,?,?,?,?),(?,?,?,?,?,?,?)")
     .run(
       "procedure-tenant-a",
       "client-a",
-      null,
+      "employee-tenant-a",
       "join",
       "drafted",
       "2026-12-01",
@@ -211,41 +246,11 @@ export const seed = async () => {
       now,
     );
   database
-    .prepare(
-      "INSERT INTO employees(id,client_id,display_name,hired_on,employment_type,monthly_pay_yen,social_insurance,employment_insurance) VALUES (?,?,?,?,?,?,?,?)",
-    )
-    .run("employee-tenant-a", "client-a", "テスト 太郎", "2026-12-01", "正社員", 300000, 1, 1);
-  database.prepare("UPDATE procedure_cases SET employee_id=? WHERE id=?").run("employee-tenant-a", "procedure-tenant-a");
-  database
     .prepare("INSERT INTO deadlines(id,procedure_case_id,due_on,basis_evidence_id,status) VALUES (?,?,?,?,?)")
     .run("deadline-tenant-a", "procedure-tenant-a", "2027-01-15", null, "open");
   database
     .prepare("INSERT INTO application_drafts(id,procedure_case_id,schema_version,payload_json,validation_json,status) VALUES (?,?,?,?,?,?)")
     .run("draft-tenant-a", "procedure-tenant-a", "shaho-acquisition-v1", "{}", '{"errors":[]}', "drafted");
-  database
-    .prepare(
-      "INSERT INTO agent_runs(id,procedure_case_id,task,model,input_hash,evidence_ids_json,confidence,decision,created_at) VALUES (?,?,?,?,?,?,?,?,?),(?,?,?,?,?,?,?,?,?)",
-    )
-    .run(
-      "run-tenant-a",
-      "procedure-tenant-a",
-      "procedure-draft",
-      "model-test",
-      "hash-tenant-a",
-      "[]",
-      0.9,
-      "draft",
-      now,
-      "run-hidden",
-      "procedure-hidden",
-      "procedure-draft",
-      "model-test",
-      "hash-hidden",
-      "[]",
-      0.9,
-      "draft",
-      now,
-    );
   database.prepare("INSERT INTO grant_courses(id,course_name,source_url) VALUES (?,?,?)").run("course-1", "Course 1", "https://example.com/course-1");
   database
     .prepare(
@@ -346,6 +351,8 @@ export type MatrixRow = {
   anyLoggedInPrincipal?: true;
   outOfRange?: { path: string; body?: unknown };
   listIds?: { key: "consultations" | "procedures" | "candidates" | "users" | "organizations" | "aiUsageRecords"; ids: string[] };
+  me?: boolean;
+  allTenantUsers?: boolean;
 };
 const matrixB = (operation: MatrixOperation) => ({ [operation]: ["T", "V"] as ("T" | "V")[] });
 const matrixT = (operation: MatrixOperation) => ({ [operation]: ["T"] as ("T" | "V")[] });
@@ -364,24 +371,181 @@ export const matrixOperations: MatrixOperation[] = [
   "role-manage",
   "data-upload",
 ];
-const procedureDraftBody = {
-  displayName: "テスト 太郎",
-  address: "千葉県千葉市テスト町1-1",
-  employmentType: "正社員",
-  hiredOn: "2026-12-01",
-  monthlyPayYen: 300000,
-  applicableInsurance: "健康保険・厚生年金",
-  prefecture: "千葉県",
-  ageYears: 35,
-};
-const evidenceMaterialBody = {
-  clientId: "client-a",
-  title: "テスト根拠資料",
-  body: "テスト用の根拠資料の本文",
-  sourceUrl: "https://example.com/evidence",
-  sourceVersion: "2026-12-01",
-};
 export const matrixRows: MatrixRow[] = [
+  {
+    route: "GET /api/me",
+    method: "GET",
+    path: "/api/me",
+    success: 200,
+    allow: {},
+    owner: true,
+    superAdmin: true,
+    me: true,
+    allTenantUsers: true,
+  },
+  {
+    route: "GET /api/agent-runs",
+    method: "GET",
+    path: "/api/agent-runs",
+    success: 200,
+    allow: matrixB("ai-usage-record-view"),
+    owner: true,
+    superAdmin: false,
+    listIds: undefined,
+  },
+  {
+    route: "GET /api/agent-runs/:id",
+    method: "GET",
+    path: "/api/agent-runs/agent-run-tenant-a",
+    success: 200,
+    allow: matrixB("ai-usage-record-view"),
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/agent-runs/agent-run-hidden" },
+  },
+  {
+    route: "GET /api/ai-usage-records",
+    method: "GET",
+    path: "/api/ai-usage-records",
+    success: 200,
+    allow: matrixB("ai-usage-record-view"),
+    owner: true,
+    superAdmin: false,
+    listIds: { key: "aiUsageRecords", ids: ["agent-run-tenant-a"] },
+  },
+  {
+    route: "POST /api/evidence-materials",
+    method: "POST",
+    path: "/api/evidence-materials",
+    body: { clientId: "client-a", title: "Evidence", body: "Evidence body", sourceUrl: "https://example.com/evidence", sourceVersion: "v1" },
+    success: 201,
+    allow: matrixB("evidence-register"),
+    owner: true,
+    superAdmin: false,
+  },
+  {
+    route: "PUT /api/procedures/:id/draft",
+    method: "PUT",
+    path: "/api/procedures/procedure-tenant-a/draft",
+    body: {
+      displayName: "Employee A",
+      address: "Address",
+      employmentType: "full_time",
+      hiredOn: "2026-12-01",
+      monthlyPayYen: 300000,
+      applicableInsurance: "健康保険・厚生年金",
+      prefecture: "千葉県",
+      ageYears: 35,
+    },
+    success: 200,
+    allow: matrixB("procedure-draft-edit"),
+    owner: true,
+    superAdmin: false,
+  },
+  {
+    route: "GET /api/clients",
+    method: "GET",
+    path: "/api/clients",
+    success: 200,
+    allow: matrixB("client-and-employee-register"),
+    owner: true,
+    superAdmin: false,
+    allTenantUsers: true,
+  },
+  {
+    route: "POST /api/clients",
+    method: "POST",
+    path: "/api/clients",
+    body: { name: "Created client", prefecture: "p", municipality: "m", industry: "i", employeeBand: "e" },
+    success: 201,
+    allow: matrixT("client-and-employee-register"),
+    owner: true,
+    superAdmin: false,
+  },
+  {
+    route: "GET /api/clients/:id",
+    method: "GET",
+    path: "/api/clients/client-a",
+    success: 200,
+    allow: matrixB("client-and-employee-register"),
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/clients/client-hidden" },
+  },
+  {
+    route: "PUT /api/clients/:id",
+    method: "PUT",
+    path: "/api/clients/client-a",
+    body: { name: "Updated client", prefecture: "p", municipality: "m", industry: "i", employeeBand: "e" },
+    success: 200,
+    allow: matrixB("client-and-employee-register"),
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/clients/client-hidden", body: { name: "Updated hidden", prefecture: "p", municipality: "m", industry: "i", employeeBand: "e" } },
+  },
+  {
+    route: "GET /api/clients/:id/work-rules",
+    method: "GET",
+    path: "/api/clients/client-a/work-rules",
+    success: 200,
+    allow: matrixB("client-and-employee-register"),
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/clients/client-hidden/work-rules" },
+  },
+  {
+    route: "PUT /api/consultations/:id/answer",
+    method: "PUT",
+    path: "/api/consultations/consultation-tenant-a/answer",
+    body: { body: "Edited answer" },
+    success: 200,
+    allow: matrixB("answer-draft-edit"),
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/consultations/consultation-hidden/answer", body: { body: "Edited hidden answer" } },
+  },
+  {
+    route: "POST /api/procedures/:id/answer",
+    method: "POST",
+    path: "/api/procedures/procedure-tenant-a/answer",
+    body: { answers: { address: "answer" } },
+    success: 200,
+    allow: { ...matrixB("procedure-draft-edit"), ...matrixB("procedure-approve") },
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/procedures/procedure-hidden/answer", body: { answers: { address: "answer" } } },
+  },
+  {
+    route: "GET /api/employees",
+    method: "GET",
+    path: "/api/employees",
+    success: 200,
+    allow: matrixB("client-and-employee-register"),
+    owner: true,
+    superAdmin: false,
+    outOfRange: { path: "/api/employees?clientId=client-hidden" },
+  },
+  { route: "GET /api/evidence", method: "GET", path: "/api/evidence", success: 200, allow: {}, owner: true, superAdmin: false, allTenantUsers: true },
+  {
+    route: "GET /api/evidence/:id",
+    method: "GET",
+    path: "/api/evidence/evidence-tenant-a",
+    success: 200,
+    allow: {},
+    owner: true,
+    superAdmin: false,
+    allTenantUsers: true,
+  },
+  {
+    route: "GET /api/grant-courses",
+    method: "GET",
+    path: "/api/grant-courses",
+    success: 200,
+    allow: {},
+    owner: true,
+    superAdmin: false,
+    allTenantUsers: true,
+  },
   {
     route: "POST /api/consultations",
     method: "POST",
@@ -450,12 +614,12 @@ export const matrixRows: MatrixRow[] = [
     route: "POST /api/consents",
     method: "POST",
     path: "/api/consents",
-    body: { clientId: "client-a", noticeVersion: "v1", consentedBy: "target-view" },
+    body: { clientId: "client-a", noticeVersion: "v3", consentedBy: "target-view" },
     success: 201,
     allow: matrixB("client-and-employee-register"),
     owner: true,
     superAdmin: false,
-    outOfRange: { path: "/api/consents", body: { clientId: "client-hidden", noticeVersion: "v1", consentedBy: "target-hidden" } },
+    outOfRange: { path: "/api/consents", body: { clientId: "client-hidden", noticeVersion: "v3", consentedBy: "target-hidden" } },
   },
   {
     route: "GET /api/consents",
@@ -526,38 +690,6 @@ export const matrixRows: MatrixRow[] = [
     owner: true,
     superAdmin: false,
     outOfRange: { path: "/api/procedures/bulk-approve?clientId=client-hidden", body: { procedureCaseIds: ["procedure-hidden"] } },
-  },
-  {
-    route: "PUT /api/procedures/:id/draft",
-    method: "PUT",
-    path: "/api/procedures/procedure-tenant-a/draft",
-    body: procedureDraftBody,
-    success: 200,
-    allow: matrixB("procedure-draft-edit"),
-    owner: true,
-    superAdmin: false,
-    outOfRange: { path: "/api/procedures/procedure-hidden/draft", body: procedureDraftBody },
-  },
-  {
-    route: "POST /api/evidence-materials",
-    method: "POST",
-    path: "/api/evidence-materials",
-    body: evidenceMaterialBody,
-    success: 201,
-    allow: matrixB("evidence-register"),
-    owner: true,
-    superAdmin: false,
-    outOfRange: { path: "/api/evidence-materials", body: { ...evidenceMaterialBody, clientId: "client-hidden" } },
-  },
-  {
-    route: "GET /api/ai-usage-records",
-    method: "GET",
-    path: "/api/ai-usage-records",
-    success: 200,
-    allow: matrixB("ai-usage-record-view"),
-    owner: true,
-    superAdmin: false,
-    listIds: { key: "aiUsageRecords", ids: ["run-tenant-a"] },
   },
   {
     route: "POST /api/grant-candidates/generate",
@@ -811,9 +943,16 @@ export const matrixPrincipals: MatrixPrincipal[] = [
   ...matrixOperations.flatMap((operation) => [`${operation} T` as const, `${operation} V` as const]),
 ];
 export const matrixOwnerBRoutes = new Set([
+  "GET /api/me",
+  "GET /api/agent-runs",
+  "GET /api/ai-usage-records",
+  "GET /api/clients",
+  "POST /api/clients",
+  "GET /api/evidence",
+  "GET /api/evidence/:id",
+  "GET /api/grant-courses",
   "GET /api/consultations",
   "GET /api/procedures",
-  "GET /api/ai-usage-records",
   "GET /api/employees",
   "GET /api/grant-candidates",
   "GET /api/roles",
@@ -853,9 +992,11 @@ const matrixCaseFixture = deserializeFixture(matrixFixtureImage);
 const matrixExpected = (row: MatrixRow, principal: MatrixPrincipal, outOfRange: boolean) => {
   if (row.anyLoggedInPrincipal) return row.success;
   if (principal === "SuperAdmin") return row.superAdmin ? row.success : 403;
+  if (row.me) return row.success;
   if (principal === "Owner A") return row.owner ? row.success : 403;
   if (principal === "Owner B") return matrixOwnerBRoutes.has(row.route) ? row.success : 403;
-  if (principal === "No role") return 403;
+  if (principal === "No role") return row.me || row.allTenantUsers ? row.success : 403;
+  if (row.allTenantUsers) return row.success;
   const [operation, visibility] = principal.split(/ (?=[TV]$)/) as [MatrixOperation, "T" | "V"];
   return row.allow[operation]?.includes(visibility) && !(outOfRange && visibility === "V") ? row.success : 403;
 };

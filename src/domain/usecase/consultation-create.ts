@@ -2,16 +2,18 @@ import { convertTokensToNeurons, WORKERS_AI_FREE_DAILY_NEURONS } from "../ai/ai-
 import { judgeModelEvaluationGate, type ModelEvaluationRecord } from "../ai/model-evaluation-record";
 import { promptInputTokenBound, reservedNeuronsForPrompt } from "../ai/workers-ai-call-reservation";
 import { CONSULTATION_MAX_INPUT_TOKENS, WORKERS_AI_CONSULTATION_MODEL } from "../ai/workers-ai-consultation-model";
+import { CURRENT_NOTICE_VERSION } from "../consent/notice-version";
 import type { ArticleProposal } from "../consultation/article-proposal";
 import { buildArticleProposalPrompt } from "../consultation/article-proposal";
 import type { ConsultationAnswer, ConsultationAnswerGenerator } from "../consultation/consultation-answer-generator";
 import { buildConsultationAnswerPrompt } from "../consultation/consultation-answer-prompt";
 import { consultationEvidenceQuery } from "../consultation/consultation-evidence-query";
+import { normalizeConsultationTopic } from "../consultation/consultation-topic";
 import { judgeGeneratedConsultationAnswer } from "../consultation/judge-generated-consultation-answer";
 import { retrieveConsultationEvidence } from "../consultation/retrieve-consultation-evidence";
 import type { ConsentRepository } from "./adapter-interface/repository/consent-repository";
 import type { ConsultationRepository } from "./adapter-interface/repository/consultation-repository";
-import type { EvidenceRepository } from "./adapter-interface/repository/evidence-repository";
+import type { ConsultationEvidenceRepository } from "./adapter-interface/repository/evidence-repository";
 import type { UsageBudgetRepository } from "./adapter-interface/repository/usage-budget-repository";
 
 export type ConsultationCreateResult =
@@ -30,13 +32,13 @@ export type ConsultationCreateResult =
 
 export type ConsultationCreatePorts = {
   repository: ConsultationRepository;
-  evidence: EvidenceRepository;
+  evidence: ConsultationEvidenceRepository;
   budget: UsageBudgetRepository;
   consent: ConsentRepository;
   generator: ConsultationAnswerGenerator;
   createId: () => string;
   timestamp: () => string;
-  noticeVersion: string;
+  noticeVersion?: string;
   modelEvaluationRecord?: ModelEvaluationRecord;
   articleProposer?: { propose(input: { subject: string; body: string }): Promise<ArticleProposal> };
 };
@@ -58,7 +60,7 @@ export async function consultationCreate(
   ports: ConsultationCreatePorts,
 ): Promise<ConsultationCreateResult> {
   const consent = await ports.consent.findLatest(input.clientId);
-  if (!consent || consent.noticeVersion !== ports.noticeVersion) return { outcome: "consent_required" };
+  if (!consent || consent.noticeVersion !== CURRENT_NOTICE_VERSION) return { outcome: "consent_required" };
   if (promptInputTokenBound(buildConsultationAnswerPrompt({ subject: input.subject, body: input.body, evidence: [] })) > CONSULTATION_MAX_INPUT_TOKENS) {
     return { outcome: "input_too_long" };
   }
@@ -128,6 +130,7 @@ export async function consultationCreate(
       updatedAt: timestamp,
       disposition: "needs_review",
       reasons: ["evidence_search_failed"],
+      topic: "その他",
     });
     await ports.repository.createMessage({ id: ports.createId(), consultationId, body: input.body, createdAt: timestamp });
     await ports.repository.createAnswer({
@@ -213,6 +216,7 @@ export async function consultationCreate(
     updatedAt: timestamp,
     disposition,
     reasons: uniqueReasons,
+    topic: normalizeConsultationTopic(answer.topic),
   });
   await ports.repository.createMessage({ id: ports.createId(), consultationId, body: input.body, createdAt: timestamp });
   await ports.repository.createAnswer({

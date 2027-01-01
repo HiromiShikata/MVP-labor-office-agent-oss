@@ -1,5 +1,7 @@
+import { CURRENT_NOTICE_VERSION } from "../consent/notice-version";
 import { calculateEmployeePremium } from "../premium/calculate-employee-premium";
 import { calculateSocialInsuranceAcquisitionDeadline } from "../procedure/acquisition-deadline";
+import { ageAtDate } from "../procedure/age-at-date";
 import { listMissingRequiredFields } from "../procedure/missing-required-fields";
 import type { ConsentRepository } from "./adapter-interface/repository/consent-repository";
 import type { ProcedureRepository } from "./adapter-interface/repository/procedure-repository";
@@ -15,14 +17,30 @@ export type ProcedureCreateFromEmployeeEventResult =
     }
   | { outcome: "invalid_hired_on" | "unsupported_monthly_remuneration"; missingFields: string[] }
   | { outcome: "collecting_info"; procedureCaseId: string; missingFields: string[]; questions: Array<{ fieldKey: string; label: string; text: string }> }
-  | { outcome: "consent_required" | "invalid_procedure_case" };
-export type EmployeeEventInput = { clientId: string; kind: "join" | "leave"; leaveDate?: string; procedureCaseId?: string; employee: Record<string, unknown> };
+  | { outcome: "consent_required" | "invalid_procedure_case" }
+  | { outcome: "employee_not_found" | "employee_already_left" };
+export type EmployeeEventInput = {
+  clientId: string;
+  kind: "join" | "leave";
+  leaveDate?: string;
+  employeeId?: string;
+  procedureCaseId?: string;
+  employee: Record<string, unknown>;
+};
+type ProcedureRequesterRole = "office" | "client";
 export async function procedureCreateFromEmployeeEvent(
   input: EmployeeEventInput,
-  ports: { repository: ProcedureRepository; consent: ConsentRepository; createId: () => string; timestamp: () => string; noticeVersion: string },
+  ports: {
+    repository: ProcedureRepository;
+    consent: ConsentRepository;
+    createId: () => string;
+    timestamp: () => string;
+    noticeVersion?: string;
+    requesterRole?: ProcedureRequesterRole;
+  },
 ): Promise<ProcedureCreateFromEmployeeEventResult> {
   const consent = await ports.consent.findLatest(input.clientId);
-  if (!consent || consent.noticeVersion !== ports.noticeVersion) return { outcome: "consent_required" };
+  if (!consent || consent.noticeVersion !== CURRENT_NOTICE_VERSION) return { outcome: "consent_required" };
   const existing = input.procedureCaseId ? await ports.repository.find(input.procedureCaseId) : null;
   if (
     input.procedureCaseId &&
@@ -34,10 +52,26 @@ export async function procedureCreateFromEmployeeEvent(
       input.kind !== "join")
   )
     return { outcome: "invalid_procedure_case" };
-  const employeeId = existing?.employeeId ?? ports.createId();
+  const registeredEmployeeId = input.kind === "leave" ? (input.employeeId ?? null) : null;
+  const employeeId = existing?.employeeId ?? registeredEmployeeId ?? ports.createId();
   const procedureCaseId = existing?.id ?? ports.createId();
   const timestamp = ports.timestamp();
   const employee = input.employee;
+  const hiredOn = typeof employee.hiredOn === "string" ? employee.hiredOn : null;
+  const isPortalRegistration = ports.requesterRole === "client";
+  const prefecture =
+    typeof employee.prefecture === "string"
+      ? employee.prefecture
+      : isPortalRegistration
+        ? ((await ports.repository.findClientPrefecture?.(input.clientId)) ?? null)
+        : null;
+  const calculatedAgeYears = isPortalRegistration && typeof employee.birthDate === "string" && hiredOn ? ageAtDate(employee.birthDate, hiredOn) : null;
+  const ageYears = typeof employee.ageYears === "number" ? employee.ageYears : calculatedAgeYears;
+  const procedureEmployee = {
+    ...employee,
+    ...(prefecture ? { prefecture } : {}),
+    ...(ageYears !== null ? { ageYears } : {}),
+  };
   const employeeRecord = {
     id: employeeId,
     clientId: input.clientId,
@@ -50,7 +84,13 @@ export async function procedureCreateFromEmployeeEvent(
   };
   const createEmployee = async () => ports.repository.createEmployee(employeeRecord);
   if (input.kind === "leave") {
-    await createEmployee();
+    if (registeredEmployeeId === null) await createEmployee();
+    else {
+      const registered = await ports.repository.findEmployee(registeredEmployeeId);
+      if (!registered || registered.clientId !== input.clientId) return { outcome: "employee_not_found" };
+      if (registered.leftOn !== null) return { outcome: "employee_already_left" };
+      await ports.repository.markEmployeeLeft(registeredEmployeeId, input.leaveDate as string);
+    }
     await ports.repository.createProcedure({
       id: procedureCaseId,
       clientId: input.clientId,
@@ -65,7 +105,7 @@ export async function procedureCreateFromEmployeeEvent(
       clientId: input.clientId,
       employeeId,
       kind: input.kind,
-      payload: JSON.stringify(employee),
+      payload: JSON.stringify(procedureEmployee),
       createdAt: timestamp,
     });
     return { outcome: "created", procedureCaseId, missingFields: [] };
@@ -77,10 +117,19 @@ export async function procedureCreateFromEmployeeEvent(
     hiredOn: typeof employee.hiredOn === "string" ? employee.hiredOn : null,
     monthlyPayYen: typeof employee.monthlyPayYen === "number" ? employee.monthlyPayYen : null,
     applicableInsurance: typeof employee.applicableInsurance === "string" ? employee.applicableInsurance : null,
-    prefecture: typeof employee.prefecture === "string" ? employee.prefecture : null,
-    ageYears: typeof employee.ageYears === "number" ? employee.ageYears : null,
+    prefecture: typeof procedureEmployee.prefecture === "string" ? procedureEmployee.prefecture : null,
+    ageYears: typeof procedureEmployee.ageYears === "number" ? procedureEmployee.ageYears : null,
   });
-  if (missingFields.length) {
+  const questionFields = isPortalRegistration
+    ? [
+        ...missingFields.filter(
+          (fieldKey) =>
+            fieldKey !== "applicableInsurance" && fieldKey !== "ageYears" && (fieldKey !== "prefecture" || procedureEmployee.prefecture === undefined),
+        ),
+        ...(procedureEmployee.ageYears === undefined ? ["birthDate"] : []),
+      ]
+    : missingFields;
+  if (questionFields.length) {
     if (existing) {
       if (!(await ports.repository.resumeEmployeeEvent({ procedureCaseId, employee: employeeRecord }))) return { outcome: "invalid_procedure_case" };
     } else {
@@ -90,7 +139,7 @@ export async function procedureCreateFromEmployeeEvent(
         clientId: input.clientId,
         employeeId,
         kind: input.kind,
-        payload: JSON.stringify(employee),
+        payload: JSON.stringify(procedureEmployee),
         createdAt: timestamp,
       });
       await ports.repository.createProcedure({
@@ -105,6 +154,7 @@ export async function procedureCreateFromEmployeeEvent(
     }
     const labels: Record<string, string> = {
       name: "氏名",
+      birthDate: "生年月日",
       address: "住所",
       employmentType: "雇用形態",
       hiredOn: "入社日",
@@ -113,12 +163,17 @@ export async function procedureCreateFromEmployeeEvent(
       prefecture: "都道府県",
       ageYears: "年齢",
     };
-    return {
-      outcome: "collecting_info",
-      procedureCaseId,
-      missingFields,
-      questions: missingFields.map((fieldKey) => ({ fieldKey, label: labels[fieldKey], text: `${labels[fieldKey]}を入力してください。` })),
-    };
+    const questions = questionFields.map((fieldKey) => ({ fieldKey, label: labels[fieldKey], text: `${labels[fieldKey]}を入力してください。` }));
+    for (const question of questions)
+      await ports.repository.createQuestion?.({
+        id: ports.createId(),
+        procedureCaseId,
+        fieldKey: question.fieldKey,
+        question: question.text,
+        answer: null,
+        createdAt: timestamp,
+      });
+    return { outcome: "collecting_info", procedureCaseId, missingFields: questionFields, questions };
   }
   let deadlineOn: string;
   try {
@@ -130,8 +185,8 @@ export async function procedureCreateFromEmployeeEvent(
   try {
     premiumBreakdown = calculateEmployeePremium({
       standardRemunerationYen: employee.monthlyPayYen as number,
-      prefecture: employee.prefecture as string,
-      ageYears: employee.ageYears as number,
+      prefecture: procedureEmployee.prefecture as string,
+      ageYears: procedureEmployee.ageYears as number,
       fiscalYearMonth: (employee.hiredOn as string).slice(0, 7),
     });
   } catch {
@@ -142,7 +197,7 @@ export async function procedureCreateFromEmployeeEvent(
     const updated = await ports.repository.resumeEmployeeEvent({
       procedureCaseId,
       employee: employeeRecord,
-      draft: { id: draftId, payload: JSON.stringify(employee), deadlineId: ports.createId(), deadlineOn },
+      draft: { id: draftId, payload: JSON.stringify(procedureEmployee), deadlineId: ports.createId(), deadlineOn },
     });
     if (!updated) return { outcome: "invalid_procedure_case" };
   } else {
@@ -152,7 +207,7 @@ export async function procedureCreateFromEmployeeEvent(
       clientId: input.clientId,
       employeeId,
       kind: input.kind,
-      payload: JSON.stringify(employee),
+      payload: JSON.stringify(procedureEmployee),
       createdAt: timestamp,
     });
     await ports.repository.createProcedure({
@@ -165,7 +220,7 @@ export async function procedureCreateFromEmployeeEvent(
       createdAt: timestamp,
     });
     await ports.repository.createDeadline({ id: ports.createId(), procedureCaseId, dueOn: deadlineOn });
-    await ports.repository.createDraft({ id: draftId, procedureCaseId, payload: JSON.stringify(employee) });
+    await ports.repository.createDraft({ id: draftId, procedureCaseId, payload: JSON.stringify(procedureEmployee) });
   }
   return { outcome: "created", procedureCaseId, deadlineOn, premiumBreakdown, draftId, missingFields: [] };
 }
