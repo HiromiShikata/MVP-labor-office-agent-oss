@@ -120,12 +120,8 @@ describe("editing a resignation draft through the route", () => {
     expect(database.prepare("SELECT due_on FROM deadlines WHERE procedure_case_id=?").all("procedure-loss")).toEqual([{ due_on: "2026-10-06" }]);
     expect(database.prepare("SELECT hired_on FROM employees WHERE id=?").get("employee-a")).toEqual({ hired_on: "2027-01-13" });
 
-    const detail = await app.request(
-      "/api/procedures/procedure-loss?clientId=client-a",
-      { headers: { cookie } },
-      tenantEnvironment(db),
-    );
+    const detail = await app.request("/api/procedures/procedure-loss?clientId=client-a", { headers: { cookie } }, tenantEnvironment(db));
     expect(detail.status).toBe(200);
-    expect((await detail.json()).procedureCase.eventDate).toBe("2026-09-30");
+    expect(((await detail.json()) as { procedureCase: { eventDate: string } }).procedureCase.eventDate).toBe("2026-09-30");
   });
 });
