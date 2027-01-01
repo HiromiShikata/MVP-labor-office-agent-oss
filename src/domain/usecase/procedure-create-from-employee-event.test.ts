@@ -93,6 +93,7 @@ describe("procedureCreateFromEmployeeEvent", () => {
           lossDate,
         }),
         schemaVersion: "shaho-loss-v1",
+        validationJson: JSON.stringify({ errors: [] }),
       });
       const validation = JSON.parse(vi.mocked(repository.createDraft).mock.calls[0][0].validationJson);
       expect(validation.errors).toEqual([]);
