@@ -4,13 +4,14 @@ export class D1ProcedureRepository implements ProcedureRepository {
   async createEmployee(employee: Parameters<ProcedureRepository["createEmployee"]>[0]) {
     await this.db
       .prepare(
-        "INSERT INTO employees(id,client_id,display_name,hired_on,employment_type,monthly_pay_yen,social_insurance,employment_insurance) VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO employees(id,client_id,display_name,hired_on,left_on,employment_type,monthly_pay_yen,social_insurance,employment_insurance) VALUES(?,?,?,?,?,?,?,?,?)",
       )
       .bind(
         employee.id,
         employee.clientId,
         employee.displayName,
         employee.hiredOn,
+        employee.leftOn,
         employee.employmentType,
         employee.monthlyPayYen,
         employee.socialInsurance,

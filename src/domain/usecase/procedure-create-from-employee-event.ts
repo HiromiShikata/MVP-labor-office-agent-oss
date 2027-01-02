@@ -81,6 +81,7 @@ export async function procedureCreateFromEmployeeEvent(
     clientId: input.clientId,
     displayName: typeof employee.displayName === "string" ? employee.displayName : "",
     hiredOn: typeof employee.hiredOn === "string" ? employee.hiredOn : null,
+    leftOn: input.kind === "leave" && typeof input.leaveDate === "string" ? input.leaveDate : null,
     employmentType: typeof employee.employmentType === "string" ? employee.employmentType : null,
     monthlyPayYen: typeof employee.monthlyPayYen === "number" ? employee.monthlyPayYen : null,
     socialInsurance: typeof employee.applicableInsurance === "string" && employee.applicableInsurance.includes("健康") ? 1 : 0,

@@ -67,6 +67,17 @@ describe("procedureCreateFromEmployeeEvent", () => {
       expect(validation.errors).toEqual(missing);
     });
 
+    it("stores the resignation date as the left date of an employee registered by the resignation itself", async () => {
+      const repository = fakeRepository();
+      const result = await procedureCreateFromEmployeeEvent(
+        { clientId: "client-1", kind: "leave", leaveDate: "2026-09-30", employee: { displayName: "山田太郎", applicableInsurance: "健康保険・厚生年金保険" } },
+        ports(repository),
+      );
+      expect(result).toMatchObject({ outcome: "created" });
+      expect(repository.createEmployee).toHaveBeenCalledWith(expect.objectContaining({ leftOn: "2026-09-30" }));
+      expect(repository.markEmployeeLeft).not.toHaveBeenCalled();
+    });
+
     it.each([
       { leaveDate: "2026-09-30", lossDate: "2026-10-01", deadlineOn: "2026-10-06" },
       { leaveDate: "2026-12-31", lossDate: "2027-01-01", deadlineOn: "2027-01-06" },

@@ -47,6 +47,7 @@ export type EmployeeRecord = {
   clientId: string;
   displayName: string;
   hiredOn: string | null;
+  leftOn: string | null;
   employmentType: string | null;
   monthlyPayYen: number | null;
   socialInsurance: number;
