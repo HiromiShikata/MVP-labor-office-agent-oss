@@ -59,7 +59,7 @@ const makeFixture = (
     },
   };
 };
-const input = { state: "state", code: "code", redirectUri: "https://app.example/callback", timestamp };
+const input = { state: "state", bindingState: "state", code: "code", redirectUri: "https://app.example/callback", timestamp };
 
 describe("completeSsoLogin", () => {
   it("authenticates the tenant user and creates a seven-day session and audit event", async () => {
@@ -142,6 +142,29 @@ describe("completeSsoLogin", () => {
     const fixture = makeFixture();
     await completeSsoLogin(input, fixture.ports);
     await expect(completeSsoLogin(input, fixture.ports)).resolves.toEqual({ outcome: "rejected", reason: "state_invalid" });
+  });
+
+  it("rejects a callback whose browser binding does not match the state, without consuming the attempt", async () => {
+    const fixture = makeFixture();
+    await expect(completeSsoLogin({ ...input, bindingState: "other-browser-state" }, fixture.ports)).resolves.toEqual({
+      outcome: "rejected",
+      reason: "state_invalid",
+    });
+    expect(fixture.sessions).toEqual([]);
+    expect(fixture.audits).toEqual([]);
+    const result = await completeSsoLogin(input, fixture.ports);
+    expect(result.outcome).toBe("authenticated");
+  });
+
+  it("rejects a callback that carries no browser binding, without consuming the attempt", async () => {
+    const fixture = makeFixture();
+    await expect(completeSsoLogin({ ...input, bindingState: null }, fixture.ports)).resolves.toEqual({
+      outcome: "rejected",
+      reason: "state_invalid",
+    });
+    expect(fixture.sessions).toEqual([]);
+    const result = await completeSsoLogin(input, fixture.ports);
+    expect(result.outcome).toBe("authenticated");
   });
 
   it("rejects an expired consumed attempt without creating a session", async () => {

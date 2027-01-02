@@ -31,6 +31,7 @@ describe("startSsoLogin", () => {
     const fixture = makeFixture();
     const result = await startSsoLogin({ tenantId: "tenant-a", redirectUri: "https://app.example/callback", timestamp }, fixture.ports);
     expect(result.outcome).toBe("redirect");
+    expect(result.state).toBe("state");
     const location = new URL(result.location);
     expect(location.origin + location.pathname).toBe("https://accounts.google.com/o/oauth2/v2/auth");
     expect(Object.fromEntries(location.searchParams)).toEqual({

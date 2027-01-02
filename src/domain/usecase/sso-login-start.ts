@@ -12,7 +12,7 @@ export function startSsoLogin(
     oidcClient: Pick<OidcClient, "resolveAuthorizationEndpoint">;
     loginSecrets: SsoLoginSecretGenerator;
   },
-): Promise<{ outcome: "redirect"; location: string }>;
+): Promise<{ outcome: "redirect"; location: string; state: string }>;
 export async function startSsoLogin(
   input: { tenantId: string; redirectUri: string; timestamp: string },
   ports: {
@@ -21,7 +21,7 @@ export async function startSsoLogin(
     oidcClient: Pick<OidcClient, "resolveAuthorizationEndpoint">;
     loginSecrets: SsoLoginSecretGenerator;
   },
-): Promise<{ outcome: "redirect"; location: string } | { outcome: "not_configured" }> {
+): Promise<{ outcome: "redirect"; location: string; state: string } | { outcome: "not_configured" }> {
   const connection = await ports.connectionRepository.findByTenantId(input.tenantId);
   if (!connection) return { outcome: "not_configured" };
   const secrets = await ports.loginSecrets.issue();
@@ -46,5 +46,5 @@ export async function startSsoLogin(
     code_challenge: secrets.codeChallenge,
     code_challenge_method: "S256",
   }).toString();
-  return { outcome: "redirect", location: url.toString() };
+  return { outcome: "redirect", location: url.toString(), state: secrets.state };
 }
