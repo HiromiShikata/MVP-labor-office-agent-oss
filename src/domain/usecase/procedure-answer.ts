@@ -24,9 +24,13 @@ export async function procedureAnswer(
   if (values.ageYears === undefined && typeof values.birthDate === "string" && typeof values.hiredOn === "string") {
     const calculatedAgeYears = ageAtDate(values.birthDate, values.hiredOn);
     if (calculatedAgeYears !== null) values.ageYears = calculatedAgeYears;
+    else delete values.birthDate;
   }
   const items = listProcedureInformation(procedure.kind, values);
-  const complete = items.length > 0 && items.every((item) => item.value !== null);
+  const complete =
+    items.length > 0 &&
+    items.every((item) => item.value !== null) &&
+    (procedure.kind !== "social_insurance_acquisition" || typeof values.ageYears === "number");
   if (!draft) {
     await ports.repository.createDraft({
       id: ports.createId(),
