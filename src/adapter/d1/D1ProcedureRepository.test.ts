@@ -15,7 +15,6 @@ const requireFromTest = createRequire(import.meta.url);
 const { DatabaseSync } = requireFromTest("node:sqlite") as { DatabaseSync: new (path: string) => SqliteDatabase };
 const migrationsDirectory = fileURLToPath(new URL("../../../migrations", import.meta.url));
 
-// Mirrors the D1 contract the repository relies on: prepare/bind/run/first/all, and batch as one transaction.
 function createMigratedD1(): { database: SqliteDatabase; d1: D1Database } {
   const database = new DatabaseSync(":memory:");
   for (const name of readdirSync(migrationsDirectory)
