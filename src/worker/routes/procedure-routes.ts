@@ -146,6 +146,7 @@ export const registerProcedureRoutes = (app: WorkerApp) => {
     const isClient = principal(c.req.raw, c.env)?.role === "client" || c.get("clientCompanyScope")?.kind === "client";
     const draft = isClient ? null : await repository.findDraft(c.req.param("id"));
     const detail = isClient ? null : await procedureDetailDescribe({ procedure: row, draft }, { repository, evidence: evidenceRepository(c.env) });
+    if (detail?.outcome === "unsupported_prefecture") return c.json({ error: detail.outcome, prefecture: detail.prefecture }, 400);
     const information = await procedureInformationFind(row, { repository });
     const clientName = (await clientRepository(c.env).find(row.clientId))?.name;
     return c.json({
