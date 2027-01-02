@@ -75,7 +75,9 @@ describe("client portal join questions", () => {
       {
         repository: repository as never,
         consent: {
-          findLatest: vi.fn().mockResolvedValue({ clientId: "Test Client", noticeVersion: CURRENT_NOTICE_VERSION, consentedBy: "Test Client", consentedAt: "now" }),
+          findLatest: vi
+            .fn()
+            .mockResolvedValue({ clientId: "Test Client", noticeVersion: CURRENT_NOTICE_VERSION, consentedBy: "Test Client", consentedAt: "now" }),
           save: vi.fn(),
         },
         createId: vi.fn().mockReturnValue("id"),
