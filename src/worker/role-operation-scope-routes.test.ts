@@ -59,7 +59,18 @@ const createD1Database = (database: SqliteDatabase): D1LikeDatabase => {
     },
   };
 };
-const env = (db: D1LikeDatabase) => ({ DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" }) as never;
+const env = (db: D1LikeDatabase) =>
+  ({
+    DB: db,
+    TENANT_AUTH_ENABLED: "true",
+    TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+    TWO_FACTOR_ISSUER: "Labor Office",
+    LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+    LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+  }) as never;
 const seededConsultationId = "consultation-tenant-a";
 const seed = async () => {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });

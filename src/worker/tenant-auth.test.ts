@@ -20,6 +20,12 @@ describe("tenant authentication routes", () => {
     const response = await app.request("/api/consultations?clientId=client-a", { headers: { authorization: `Basic ${btoa("office:secret")}` } }, {
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
       BASIC_AUTH_USERNAME: "office",
       BASIC_AUTH_PASSWORD: "secret",
     } as never);
@@ -28,7 +34,16 @@ describe("tenant authentication routes", () => {
   });
 
   it.each(["/health", "/api/notice"])("keeps %s public when enabled", async (path) => {
-    const response = await app.request(path, {}, { TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never);
+    const response = await app.request(path, {}, {
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    } as never);
     expect(response.status).toBe(200);
   });
 });
@@ -129,7 +144,31 @@ const loginCookie = async (db: D1LikeDatabase, email: string) => {
   const response = await app.request(
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email, password: "password" }) },
-    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled", BASIC_AUTH_USERNAME: "office", BASIC_AUTH_PASSWORD: "secret" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      BASIC_AUTH_USERNAME: "office",
+      BASIC_AUTH_PASSWORD: "secret",
+    } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      BASIC_AUTH_USERNAME: "office",
+      BASIC_AUTH_PASSWORD: "secret",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -139,6 +178,12 @@ const tenantRequest = (db: D1LikeDatabase, cookie: string, path: string, body: u
   app.request(path, { method: "POST", headers: { cookie, "content-type": "application/json" }, body: JSON.stringify(body) }, {
     DB: db,
     TENANT_AUTH_ENABLED: "true",
+    TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+    TWO_FACTOR_ISSUER: "Labor Office",
+    LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+    LOGIN_THROTTLE_LOCK_SECONDS: "300",
     CREDENTIAL_ATTEMPT_LIMIT: "disabled",
     BASIC_AUTH_USERNAME: "office",
     BASIC_AUTH_PASSWORD: "secret",

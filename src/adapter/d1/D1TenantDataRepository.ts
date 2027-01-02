@@ -112,6 +112,10 @@ export class D1TenantDataRepository implements TenantDataRepository {
   async deleteTenantData(tenantId: string): Promise<void> {
     const statements = [
       "DELETE FROM user_sessions WHERE user_id IN (SELECT id FROM users WHERE tenant_id=?)",
+      "DELETE FROM two_factor_login_challenges WHERE user_id IN (SELECT id FROM users WHERE tenant_id=?)",
+      "DELETE FROM user_two_factor_recovery_codes WHERE user_id IN (SELECT id FROM users WHERE tenant_id=?)",
+      "DELETE FROM user_two_factors WHERE tenant_id=?",
+      "DELETE FROM login_throttle_counters WHERE tenant_id=?",
       "DELETE FROM tenant_sso_login_attempts WHERE tenant_id=?",
       "DELETE FROM role_scopes WHERE role_id IN (SELECT id FROM roles WHERE tenant_id=?)",
       "DELETE FROM user_roles WHERE user_id IN (SELECT id FROM users WHERE tenant_id=?)",

@@ -61,7 +61,27 @@ const login = async (db: D1DatabaseLike) => {
   const response = await app.request(
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "user@example.test", password: "password" }) },
-    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -79,7 +99,16 @@ describe("tenant data retention routes", () => {
   });
 
   it("returns unauthorized without a session when enabled", async () => {
-    const response = await app.request("/api/tenant/data-export", undefined, { TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never);
+    const response = await app.request("/api/tenant/data-export", undefined, {
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    } as never);
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: "unauthorized" });
   });
@@ -90,6 +119,12 @@ describe("tenant data retention routes", () => {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
     } as never);
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: "forbidden" });
@@ -106,6 +141,12 @@ describe("tenant data retention routes", () => {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
     } as never);
     expect(response.status).toBe(404);
     await expect(response.json()).resolves.toEqual({ error: "not_found" });
@@ -123,6 +164,12 @@ describe("tenant data retention routes", () => {
         DB: failingDb,
         TENANT_AUTH_ENABLED: "true",
         CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+        TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+        TWO_FACTOR_ISSUER: "Labor Office",
+        LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+        LOGIN_THROTTLE_LOCK_SECONDS: "300",
       } as never);
       expect(response.status).toBe(500);
       await expect(response.json()).resolves.toEqual({ error: "audit_write_failed" });
@@ -143,6 +190,12 @@ describe("tenant data retention routes", () => {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
     } as never);
     expect(response.status).toBe(status);
     if (error) await expect(response.json()).resolves.toEqual({ error });

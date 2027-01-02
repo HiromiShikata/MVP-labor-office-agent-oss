@@ -80,7 +80,27 @@ const login = async (db: D1, email: string) => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ email, password: "password" }),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -92,7 +112,16 @@ const request = (db: D1, cookie: string, path: string, method: string, body?: un
       headers: { cookie, ...(body === undefined ? {} : { "content-type": "application/json" }) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
-    { DB: db, TENANT_AUTH_ENABLED: enabled } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: enabled,
+      TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+      TWO_FACTOR_ISSUER: "Labor Office",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
 
 describe("tenant management routes", { timeout: 120000 }, () => {
@@ -138,7 +167,27 @@ describe("tenant management routes", { timeout: 120000 }, () => {
     expect((await request(db, ownerCookie, "/api/tenants", "GET", undefined, "false")).status).toBe(404);
     const malformed = await app.fetch(
       new Request("http://localhost/api/tenants", { method: "POST", headers: { cookie: ownerCookie, "content-type": "application/json" }, body: "{" }),
-      { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+      {
+        DB: db,
+        TENANT_AUTH_ENABLED: "true",
+        TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+        TWO_FACTOR_ISSUER: "Labor Office",
+        LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+        LOGIN_THROTTLE_LOCK_SECONDS: "300",
+        CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      } as never,
+      {
+        DB: db,
+        TENANT_AUTH_ENABLED: "true",
+        TWO_FACTOR_SECRET_KEY: btoa("12345678901234567890123456789012"),
+        TWO_FACTOR_ISSUER: "Labor Office",
+        LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+        LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      } as never,
     );
     expect(malformed.status).toBe(400);
   });

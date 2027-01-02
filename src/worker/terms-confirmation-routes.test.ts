@@ -10,6 +10,7 @@ type SqliteDatabase = {
 };
 type D1DatabaseLike = {
   prepare(sql: string): { bind(...values: unknown[]): { first<T>(): Promise<T | null>; run(): Promise<unknown> } };
+  batch(statements: Array<{ run(): Promise<unknown> }>): Promise<unknown[]>;
 };
 const databaseConstructor = createRequire(import.meta.url)("node:sqlite").DatabaseSync as new (path: string) => SqliteDatabase;
 const createD1Database = (database: SqliteDatabase): D1DatabaseLike => ({
@@ -29,6 +30,11 @@ const createD1Database = (database: SqliteDatabase): D1DatabaseLike => ({
     };
     return statement;
   },
+  async batch(statements) {
+    const results: unknown[] = [];
+    for (const statement of statements) results.push(await statement.run());
+    return results;
+  },
 });
 const seed = () => {
   Object.defineProperty(globalThis, "crypto", { value: webcrypto, configurable: true });
@@ -45,7 +51,15 @@ const login = async (db: D1DatabaseLike) => {
   const response = await app.request(
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "owner@example.test", password: "password" }) },
-    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -56,6 +70,10 @@ const confirmation = async (bindings: Record<string, string>) => {
     DB: db,
     TENANT_AUTH_ENABLED: "true",
     CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+    LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+    LOGIN_THROTTLE_LOCK_SECONDS: "300",
     ...bindings,
   } as never);
 };

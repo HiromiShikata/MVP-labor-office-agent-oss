@@ -208,6 +208,38 @@ const migrated = () => {
 };
 
 describe("D1TenantDataRepository", () => {
+  it("excludes two-factor secrets, digests and throttle metadata from export and deletes only the selected tenant's rows", async () => {
+    const { database, db } = migrated();
+    database.exec(`
+      INSERT INTO user_two_factors(user_id,tenant_id,secret_ciphertext,created_at,updated_at) VALUES ('user-a','tenant-a','secret-ciphertext','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'),('user-b','tenant-b','other-secret','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z');
+      INSERT INTO user_two_factor_recovery_codes(id,user_id,code_digest,created_at) VALUES ('recovery-a','user-a','digest-a','2026-01-01T00:00:00.000Z'),('recovery-b','user-b','digest-b','2026-01-01T00:00:00.000Z');
+      INSERT INTO two_factor_login_challenges(token_digest,user_id,expires_at,created_at) VALUES ('token-a','user-a','2027-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'),('token-b','user-b','2027-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z');
+      INSERT INTO login_throttle_counters(scope_key,tenant_id,failure_count,window_started_at) VALUES ('account:a','tenant-a',4,'2026-01-01T00:00:00.000Z'),('account:b','tenant-b',4,'2026-01-01T00:00:00.000Z');
+    `);
+    const repository = new D1TenantDataRepository(db as never);
+    const exported = await repository.exportTenantData("tenant-a", "2026-04-01T00:00:00.000Z");
+    const serialized = JSON.stringify(exported);
+    for (const secret of [
+      "secret_ciphertext",
+      "code_digest",
+      "token_digest",
+      "failure_count",
+      "scope_key",
+      "user_two_factors",
+      "user_two_factor_recovery_codes",
+      "two_factor_login_challenges",
+      "login_throttle_counters",
+    ])
+      expect(serialized).not.toContain(secret);
+    await expect(repository.deleteTenantData("tenant-a")).resolves.toBeUndefined();
+    for (const table of ["user_two_factors", "user_two_factor_recovery_codes", "two_factor_login_challenges"])
+      expect(database.prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE user_id='user-a'`).all()).toEqual([{ count: 0 }]);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM login_throttle_counters WHERE tenant_id='tenant-a'").all()).toEqual([{ count: 0 }]);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM user_two_factors WHERE user_id='user-b'").all()).toEqual([{ count: 1 }]);
+    expect(database.prepare("SELECT COUNT(*) AS count FROM login_throttle_counters WHERE tenant_id='tenant-b'").all()).toEqual([{ count: 1 }]);
+    database.close();
+  });
+
   it("exports every tenant-scoped table without secrets or session tables", async () => {
     const { database, db } = migrated();
     const data = await new D1TenantDataRepository(db as never).exportTenantData("tenant-a", "2026-04-01T00:00:00.000Z");

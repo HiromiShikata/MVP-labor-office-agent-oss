@@ -74,7 +74,15 @@ const login = async (db: D1DatabaseLike) => {
   const response = await app.request(
     "/api/auth/login",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "owner@example.test", password: "password" }) },
-    { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+    {
+      DB: db,
+      TENANT_AUTH_ENABLED: "true",
+      CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
+    } as never,
   );
   expect(response.status).toBe(200);
   return response.headers.get("set-cookie")?.split(";", 1)[0] ?? "";
@@ -94,13 +102,25 @@ describe("terms consent audit and retention", () => {
         headers: { cookie: await login(db), "content-type": "application/json" },
         body: JSON.stringify({ kind: "terms-of-service", name: "2026-12" }),
       },
-      { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+      {
+        DB: db,
+        TENANT_AUTH_ENABLED: "true",
+        CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+        LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+        LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      } as never,
     );
     expect(response.status).toBe(201);
     const events = await app.request("/api/audit-events", { headers: { cookie: await login(db) } }, {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
     } as never);
     expect((await events.json()).events).toEqual(
       expect.arrayContaining([expect.objectContaining({ action: "POST /api/terms/consents", targetPath: "/api/terms/consents", status: 201 })]),
@@ -122,7 +142,15 @@ describe("terms consent audit and retention", () => {
         headers: { cookie, "content-type": "application/json" },
         body: JSON.stringify({ kind: "terms-of-service", name: "2026-12" }),
       },
-      { DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled" } as never,
+      {
+        DB: db,
+        TENANT_AUTH_ENABLED: "true",
+        CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+        LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+        LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+        LOGIN_THROTTLE_LOCK_SECONDS: "300",
+      } as never,
     );
     expect(response.status).toBe(500);
     expect(database.prepare("SELECT COUNT(*) AS count FROM terms_consents").get()).toEqual({ count: 0 });
@@ -142,6 +170,10 @@ describe("terms consent audit and retention", () => {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
     } as never);
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toMatchObject({ consents: [{ kind: "terms-of-service", name: "2026-12", consentedAt: expect.any(String) }] });
@@ -159,6 +191,10 @@ describe("terms consent audit and retention", () => {
       DB: db,
       TENANT_AUTH_ENABLED: "true",
       CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+      LOGIN_THROTTLE_ACCOUNT_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_IP_MAX_FAILURES: "5",
+      LOGIN_THROTTLE_WINDOW_SECONDS: "60",
+      LOGIN_THROTTLE_LOCK_SECONDS: "300",
     } as never);
     expect(response).toBeUndefined();
     expect(database.prepare("SELECT COUNT(*) AS count FROM terms_consents WHERE tenant_id=?").get("tenant-a")).toEqual({ count: 0 });

@@ -1,6 +1,5 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { WebCryptoPasswordHasher } from "../adapter/crypto/WebCryptoPasswordHasher";
 import { WebCryptoSecretBox } from "../adapter/crypto/WebCryptoSecretBox";
 import { WebCryptoSsoLoginSecretGenerator } from "../adapter/crypto/WebCryptoSsoLoginSecretGenerator";
 import { D1AuditEventRepository } from "../adapter/d1/D1AuditEventRepository";
@@ -40,7 +39,6 @@ import { findTenantSsoConnection } from "../domain/usecase/tenant-sso-connection
 import { saveTenantSsoConnection } from "../domain/usecase/tenant-sso-connection-save";
 import { replaceUserClients } from "../domain/usecase/user-clients-replace";
 import { listUsers } from "../domain/usecase/user-list";
-import { userLogin } from "../domain/usecase/user-login";
 import { userLogout } from "../domain/usecase/user-logout";
 import { replaceUserRoles } from "../domain/usecase/user-roles-replace";
 import { userSessionResolve } from "../domain/usecase/user-session-resolve";
@@ -85,6 +83,7 @@ import { registerProcedureRoutes } from "./routes/procedure-routes";
 import { tenantCreateHandler, tenantListHandler } from "./tenant-handlers";
 import { tenantSettingsGetHandler, tenantSettingsUpdateHandler } from "./tenant-settings-handler";
 import { termsRoutes } from "./terms-routes";
+import { twoFactorLogin, twoFactorRoutes } from "./two-factor-routes";
 import { userCreateHandler } from "./user-create-handler";
 import { userImportHandler } from "./user-import-handler";
 import { userOrganizationMembershipHandler, userOrganizationViewHandler } from "./user-organization-handlers";
@@ -326,42 +325,7 @@ app.get("/api/auth/me", (c) => {
 });
 app.post("/api/auth/login", async (c) => {
   if (!isTenantAuthEnabled(c.env)) return jsonError("not_found", 404);
-  const input = await readJson<{ email: string; password: string }>(c.req.raw);
-  if (!input || typeof input.email !== "string" || typeof input.password !== "string") return jsonError("invalid_request", 400);
-  const result = await userLogin(
-    { ...input, timestamp: now() },
-    {
-      userRepository: userRepository(c.env),
-      sessionRepository: userSessionRepository(c.env),
-      passwordHasher: new WebCryptoPasswordHasher(),
-      sessionTokenCodec: userSessionTokenCodec(),
-    },
-  );
-  if (result.outcome === "invalid_credentials") return jsonError("invalid_credentials", 401);
-  if (result.user.tenantId) {
-    try {
-      await recordAuditEvent(new D1AuditEventRepository(c.env.DB), {
-        id: id(),
-        tenantId: result.user.tenantId,
-        actorUserId: result.user.id,
-        action: "auth.login",
-        targetPath: "/api/auth/login",
-        status: 200,
-        occurredAt: now(),
-      });
-    } catch (error) {
-      console.error(error);
-      return jsonError("audit_write_failed", 500);
-    }
-  }
-  const kind = (await clientCompanyScopeOf(c.env, result.user))?.kind === "client" ? "client" : "office";
-  return new Response(
-    JSON.stringify({ user: { id: result.user.id, tenantId: result.user.tenantId, email: result.user.email, role: result.user.role, kind } }),
-    {
-      status: 200,
-      headers: { "content-type": "application/json", "Set-Cookie": buildUserSessionSetCookie(result.token, 604800) },
-    },
-  );
+  return twoFactorLogin(c);
 });
 app.post("/api/auth/logout", async (c) => {
   if (!isTenantAuthEnabled(c.env)) return jsonError("not_found", 404);
@@ -852,6 +816,7 @@ app.post("/api/eval/judge", async (c) => {
   if (!input || typeof input.expectedConclusion !== "string" || typeof input.answer !== "string") return jsonError("invalid_request", 400);
   return c.json(evalConclusionJudge(input));
 });
+app.route("/", twoFactorRoutes);
 app.route("/", termsRoutes);
 type TypedResponse = Omit<Response, "json"> & { json(): Promise<{ disposition?: string } & Record<string, unknown>> };
 const worker = Object.assign(app, {
