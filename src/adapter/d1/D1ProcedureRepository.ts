@@ -92,7 +92,7 @@ export class D1ProcedureRepository implements ProcedureRepository {
         record.procedureCaseId,
         record.schemaVersion ?? "shaho-acquisition-v1",
         record.payload,
-        JSON.stringify({ errors: [] }),
+        record.validationJson ?? JSON.stringify({ errors: [] }),
         record.status ?? "drafted",
       )
       .run();
@@ -254,7 +254,7 @@ export class D1ProcedureRepository implements ProcedureRepository {
           edit.editedAt,
         ),
       this.db
-        .prepare(`UPDATE procedure_cases SET event_date=json_extract(?,'$.leaveDate') WHERE id=? AND EXISTS(${gateMarker})`)
+        .prepare(`UPDATE procedure_cases SET event_date=COALESCE(json_extract(?,'$.leaveDate'),event_date) WHERE id=? AND EXISTS(${gateMarker})`)
         .bind(edit.payload, edit.procedureCaseId, edit.procedureCaseId, edit.editedBy, edit.editedAt),
     ]);
     const draft = await this.findDraft(edit.procedureCaseId);

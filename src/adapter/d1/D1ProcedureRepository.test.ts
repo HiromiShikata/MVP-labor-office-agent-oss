@@ -152,4 +152,27 @@ describe("D1ProcedureRepository.editDraft", () => {
     },
     30000,
   );
+  it("stores the validation errors of a draft created with missing fields", async () => {
+    const { database, d1 } = createMigratedD1();
+    seedResignationProcedure(database);
+    database.exec(
+      "INSERT INTO procedure_cases(id,client_id,employee_id,kind,status,event_date,created_at) VALUES('procedure-2','client-1','employee-1','social_insurance_loss','drafted',NULL,'2026-12-20T00:00:00Z')",
+    );
+    const validationJson = JSON.stringify({ errors: ["applicableInsurance"] });
+
+    await new D1ProcedureRepository(d1).createDraft({ id: "draft-2", procedureCaseId: "procedure-2", payload: "{}", validationJson });
+
+    expect(database.prepare("SELECT validation_json FROM application_drafts WHERE id='draft-2'").get()).toEqual({ validation_json: validationJson });
+    database.close();
+  }, 30000);
+
+  it("keeps the event date of a case whose edited payload carries no leave date", async () => {
+    const { database, d1 } = createMigratedD1();
+    seedResignationProcedure(database);
+
+    await new D1ProcedureRepository(d1).editDraft(resignationEdit({ payload: JSON.stringify({ displayName: "架空花子" }), leftOnUpdate: null }));
+
+    expect(readState(database).procedure).toEqual({ event_date: "2026-11-30" });
+    database.close();
+  }, 30000);
 });
