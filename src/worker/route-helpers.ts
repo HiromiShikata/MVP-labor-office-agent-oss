@@ -168,8 +168,12 @@ export const tenantPermitted = async (c: { req: { raw: Request }; env: Env; get(
 export const viewableClientIds = async (c: { req: { raw: Request }; env: Env; get(name: "user"): User | null } & ClientCompanyScopeContext) => {
   const scope = c.get("clientCompanyScope");
   if (scope?.kind === "client") return scope.clientId === null ? [] : [scope.clientId];
+  const viewable = await userViewableClientIds(c);
   const requested = new URL(c.req.raw.url).searchParams.get("clientId");
-  if (requested) return [requested];
+  return requested ? viewable.filter((clientId) => clientId === requested) : viewable;
+};
+
+const userViewableClientIds = async (c: { req: { raw: Request }; env: Env; get(name: "user"): User | null }) => {
   const user = currentUser(c);
   if (!user) return [];
   if (user.role === "SuperAdmin" || user.role === "Owner") return sessionViewableClientIds(c);
