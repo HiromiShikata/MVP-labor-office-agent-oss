@@ -38,7 +38,8 @@ const createD1Database = (database: SqliteDatabase): D1LikeDatabase => {
         return { results: database.prepare(sql).all(...values) as T[] };
       },
       async run() {
-        return database.prepare(sql).run(...values);
+        const result = database.prepare(sql).run(...values) as { changes: number };
+        return { success: true, meta: { changes: result.changes } };
       },
     };
     return statement;
