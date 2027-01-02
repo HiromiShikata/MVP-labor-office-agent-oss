@@ -59,7 +59,7 @@ function createDatabase(initial?: {
     employees: [] as Array<Record<string, unknown>>,
     employeeEvents: [] as Array<Record<string, unknown>>,
     calls: 0,
-    consents: initial?.consents ?? [{ client_id: "client-1", notice_version: "v3", consented_by: "office", consented_at: "2026-12-20T00:00:00.000Z" }],
+    consents: initial?.consents ?? [{ client_id: "client-1", notice_version: "v4", consented_by: "office", consented_at: "2026-12-20T00:00:00.000Z" }],
   };
   const prepare = (sql: string) => {
     let parameters: unknown[] = [];
@@ -224,7 +224,7 @@ const grantConsent = async (db: MockDatabase, clientId = "client-1", env: Record
     {
       method: "POST",
       headers: { authorization, "content-type": "application/json" },
-      body: JSON.stringify({ clientId, noticeVersion: "v3", consentedBy: "office" }),
+      body: JSON.stringify({ clientId, noticeVersion: "v4", consentedBy: "office" }),
     },
     {
       DB: db,
@@ -1342,10 +1342,8 @@ describe("worker budget and judge", () => {
     expect(data.purpose?.trim()).not.toBe("");
     expect(data.retention?.trim()).not.toBe("");
     expect(data.consent?.trim()).not.toBe("");
-    expect(data.scope).toBe(
-      "この試作では、架空データではなく、顧問先から提供された実際の個人データのみを、労務相談への回答案作成、入退社等の手続き案作成、期限管理、根拠資料の表示およびAI品質評価のために取り扱います。",
-    );
-    expect(data.noticeVersion).toBe("v3");
+    expect(data.scope).toBeUndefined();
+    expect(data.noticeVersion).toBe("v4");
   });
 
   it.each([

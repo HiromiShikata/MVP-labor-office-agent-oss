@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { fetchJson } from "../../../../api/api-client";
 
-export type PortalConsentNotice = { purpose: string; retention: string; noticeVersion: string };
+export type PortalConsentNotice = { purpose: string; answerReview: string; processing: string; retention: string; consent: string; noticeVersion: string };
 
 export const isConsentRequired = (error: unknown) => error instanceof Error && error.message === "Request failed: 403";
 

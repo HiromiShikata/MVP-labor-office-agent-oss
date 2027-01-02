@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import app from "./index";
 
 const environment = { BASIC_AUTH_USERNAME: "office", BASIC_AUTH_PASSWORD: "secret" } as never;
-const fetchNotice = async () => (await app.request("/api/notice", { headers: { authorization: `Basic ${btoa("office:secret")}` } }, environment)).json() as Promise<Record<string, string>>;
+const fetchNotice = async () =>
+  (await app.request("/api/notice", { headers: { authorization: `Basic ${btoa("office:secret")}` } }, environment)).json() as Promise<Record<string, string>>;
 
 describe("consent notice shown before a client sends personal data", () => {
   it("is version v4 so that clients who consented to v3 are asked again", async () => {
