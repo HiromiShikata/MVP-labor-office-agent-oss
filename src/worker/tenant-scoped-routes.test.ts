@@ -257,6 +257,16 @@ describe("tenant-scoped routes", () => {
     expect((await getWithCookie("/api/agent-runs?consultationId=consultation-b", cookie, db)).status).toBe(403);
   });
 
+  it("lists agent runs only for a requested client the user can view", async () => {
+    const db = await seedDatabase();
+    const cookie = await loginCookie(db, "staff@example.com");
+    const other = await getWithCookie("/api/agent-runs?clientId=client-b", cookie, db);
+    expect(other.status).toBe(200);
+    expect(((await other.json()) as { agentRuns: Array<{ id: string }> }).agentRuns).toEqual([]);
+    const own = await getWithCookie("/api/agent-runs?clientId=client-a", cookie, db);
+    expect(((await own.json()) as { agentRuns: Array<{ id: string }> }).agentRuns.map((run) => run.id)).toEqual(["run-consultation-a"]);
+  }, 30000);
+
   it("saves an answer for an assigned consultation and refuses one of another tenant", async () => {
     const db = await seedDatabase();
     const cookie = await loginCookie(db, "owner@example.com");
