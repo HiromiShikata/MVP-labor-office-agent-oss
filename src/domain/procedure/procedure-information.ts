@@ -10,7 +10,7 @@ export type ProcedureInformationDefinition = {
   options: readonly string[];
 };
 
-export type ProcedureInformationItem = Pick<ProcedureInformationDefinition, "fieldKey"> & { value: string | null };
+export type ProcedureInformationItem = ProcedureInformationDefinition & { value: string | null };
 
 const acquisitionDefinitions: readonly ProcedureInformationDefinition[] = [
   { fieldKey: "displayName", label: "氏名", format: "text", options: [] },
@@ -46,7 +46,7 @@ export const listProcedureInformation = (kind: string, values: Readonly<Record<s
     return { ...definition, value: stored !== null && definition.format === "masked" ? maskIdentifier(stored) : stored };
   });
   if (kind === acquisitionKind && typeof values.prefecture === "string" && !Object.hasOwn(prefectureHealthRateTenThousandths, values.prefecture)) {
-    items.push({ fieldKey: "prefecture", value: null });
+    items.push({ fieldKey: "prefecture", label: "都道府県", format: "text", options: [], value: null });
   }
   return items;
 };
