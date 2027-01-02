@@ -25,7 +25,7 @@ export type SsoLoginCompleteResult =
         | "user_not_found_in_tenant";
     };
 export async function completeSsoLogin(
-  input: { state: string | null; code: string | null; redirectUri: string; timestamp: string },
+  input: { state: string | null; bindingState: string | null; code: string | null; redirectUri: string; timestamp: string },
   ports: {
     loginAttemptRepository: Pick<TenantSsoLoginAttemptRepository, "consume">;
     connectionRepository: Pick<TenantSsoConnectionRepository, "findByTenantId" | "findClientSecretCiphertextByTenantId">;
@@ -43,7 +43,7 @@ export async function completeSsoLogin(
     newId: () => string;
   },
 ): Promise<SsoLoginCompleteResult> {
-  if (input.state === null) return { outcome: "rejected", reason: "state_invalid" };
+  if (input.state === null || input.bindingState !== input.state) return { outcome: "rejected", reason: "state_invalid" };
   const attempt = await ports.loginAttemptRepository.consume(await ports.loginSecrets.digest(input.state));
   if (!attempt) return { outcome: "rejected", reason: "state_invalid" };
   if (Date.parse(attempt.expiresAt) <= Date.parse(input.timestamp)) return { outcome: "rejected", reason: "state_expired" };

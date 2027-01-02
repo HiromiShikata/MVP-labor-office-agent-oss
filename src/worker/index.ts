@@ -25,6 +25,7 @@ import { checkRoleOperation } from "../domain/role/check-role-operation";
 import { isPermissionScope, type PermissionScope } from "../domain/role/permission-scope";
 import { isRoleOperation, isRoleOperationVisibility, ROLE_OPERATION_LEGACY_SCOPES, type RoleOperationGrant } from "../domain/role/role-operation";
 import { isTenantAuthEnabled } from "../domain/tenant/tenant-auth-flag";
+import { SSO_LOGIN_ATTEMPT_LIFETIME_SECONDS } from "../domain/tenant/tenant-sso-login-attempt";
 import { listAuditEvents } from "../domain/usecase/audit-event-list";
 import { recordAuditEvent } from "../domain/usecase/audit-event-record";
 import { evalConclusionJudge } from "../domain/usecase/eval-conclusion-judge";
@@ -81,7 +82,7 @@ import { registerEvidenceRoutes } from "./routes/evidence-routes";
 import { registerGrantRoutes } from "./routes/grant-routes";
 import { registerMeRoutes } from "./routes/me-routes";
 import { registerProcedureRoutes } from "./routes/procedure-routes";
-
+import { buildSsoLoginStateSetCookie, readSsoLoginStateCookie } from "./sso-login-state-cookie";
 import { tenantCreateHandler, tenantListHandler } from "./tenant-handlers";
 import { tenantSettingsGetHandler, tenantSettingsUpdateHandler } from "./tenant-settings-handler";
 import { termsRoutes } from "./terms-routes";
@@ -494,13 +495,20 @@ app.get("/api/auth/sso/start", async (c) => {
     },
   );
   if (!result.location) return jsonError("sso_not_configured", 404);
-  return new Response(null, { status: 302, headers: { Location: result.location } });
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: result.location,
+      "Set-Cookie": buildSsoLoginStateSetCookie(result.state, SSO_LOGIN_ATTEMPT_LIFETIME_SECONDS),
+    },
+  });
 });
 app.get("/api/auth/sso/callback", async (c) => {
   if (!isTenantAuthEnabled(c.env)) return jsonError("not_found", 404);
   const result = await completeSsoLogin(
     {
       state: c.req.query("state") ?? null,
+      bindingState: readSsoLoginStateCookie(c.req.raw),
       code: c.req.query("code") ?? null,
       redirectUri: `${new URL(c.req.url).origin}/api/auth/sso/callback`,
       timestamp: now(),
