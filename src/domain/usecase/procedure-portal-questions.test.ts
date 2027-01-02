@@ -59,4 +59,31 @@ describe("client portal join questions", () => {
     expect(asked).not.toContain("prefecture");
     expect(asked).not.toContain("ageYears");
   });
+
+  it("does not ask for a supplied birth date when the hire date is missing", async () => {
+    const repository = {
+      createEmployee: vi.fn(),
+      createProcedure: vi.fn(),
+      createEmployeeEvent: vi.fn(),
+      createDeadline: vi.fn(),
+      createDraft: vi.fn(),
+      createQuestion: vi.fn(),
+      findClientPrefecture: vi.fn().mockResolvedValue("Test Prefecture"),
+    };
+    await procedureCreateFromEmployeeEvent(
+      { clientId: "Test Client", kind: "join", employee: { displayName: "Test Employee", birthDate: "2000-01-01" } },
+      {
+        repository: repository as never,
+        consent: {
+          findLatest: vi.fn().mockResolvedValue({ clientId: "Test Client", noticeVersion: CURRENT_NOTICE_VERSION, consentedBy: "Test Client", consentedAt: "now" }),
+          save: vi.fn(),
+        },
+        createId: vi.fn().mockReturnValue("id"),
+        timestamp: vi.fn().mockReturnValue("now"),
+        requesterRole: "client",
+      },
+    );
+    const asked = repository.createQuestion.mock.calls.map(([question]) => question.fieldKey);
+    expect(asked).not.toContain("birthDate");
+  });
 });
