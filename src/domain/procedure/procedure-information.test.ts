@@ -32,6 +32,13 @@ describe("listProcedureInformation", () => {
     expect(informationValueOf(fieldKey, { [fieldKey]: stored })).toBe(expected);
   });
 
+  it.each([
+    { name: "an unsupported prefecture", prefecture: "東京", expected: null },
+    { name: "a supported prefecture", prefecture: "東京都", expected: "東京都" },
+  ])("lists $name as expected", ({ prefecture, expected }) => {
+    expect(informationValueOf("prefecture", { prefecture })).toBe(expected);
+  });
+
   it("masks the pension or personal number except its last 4 characters", () => {
     expect(informationValueOf("pensionOrPersonalNumber", { pensionOrPersonalNumber: "123456789012" })).toMatch(/^[^0-9A-Za-z]+9012$/);
   });

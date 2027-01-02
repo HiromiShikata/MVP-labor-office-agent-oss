@@ -42,16 +42,22 @@ function ports(overrides: Record<string, unknown> = {}) {
 }
 
 describe("procedureAnswer completeness", () => {
-  it("accepts the applicable insurance answer and completes the draft with it", async () => {
-    const p = ports();
+  it.each([
+    { name: "an unsupported prefecture", prefecture: "東京", expectedStatus: "collecting_info" },
+    { name: "a supported prefecture", prefecture: "東京都", expectedStatus: "drafted" },
+  ])("keeps the draft status correct for $name", async ({ prefecture, expectedStatus }) => {
+    const p = ports({ findClientPrefecture: vi.fn().mockResolvedValue(prefecture) });
     const result = await procedureAnswer({ procedureId: "p1", answers: { ...answers, applicableInsurance: "健康保険・厚生年金保険" } }, p);
     expect(result.outcome).toBe("answered");
     expect(vi.mocked(p.mocks.answer)).toHaveBeenCalledWith(
       "p1",
       expect.objectContaining({ applicableInsurance: "健康保険・厚生年金保険", monthlyPayYen: "198000" }),
       expect.anything(),
-      "drafted",
+      expectedStatus,
     );
+    expect(result.outcome === "answered" ? result.procedure.status : null).toBe(expectedStatus);
+    if (expectedStatus === "drafted") expect(vi.mocked(p.mocks.updateStatus)).toHaveBeenCalledWith("p1", "drafted");
+    else expect(vi.mocked(p.mocks.updateStatus)).not.toHaveBeenCalled();
   });
 
   it("keeps the case collecting information until the applicable insurance is answered", async () => {
