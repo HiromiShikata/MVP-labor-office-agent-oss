@@ -3,7 +3,7 @@ import { UNWRITTEN_ANSWER_BODY } from "../consultation/unwritten-answer-body";
 import type { ConsultationRepository } from "./adapter-interface/repository/consultation-repository";
 import { consultationApprove } from "./consultation-approve";
 
-const input = { consultationId: "consultation-1", clientId: "client-1", timestamp: "2026-12-30T00:00:00.000Z" };
+const input = { consultationId: "consultation-1", clientId: "client-1", timestamp: "2026-12-30T00:00:00.000Z", approvedBy: "office-user" };
 
 function repository(answerBody: string | null, clientId = "client-1") {
   return {
@@ -29,7 +29,7 @@ describe("consultationApprove", () => {
     const repo = repository(body);
     const result = await consultationApprove(input, { repository: repo });
     expect(result).toEqual({ outcome: "approved", consultationId: input.consultationId });
-    expect(repo.approve).toHaveBeenCalledWith(input.consultationId, input.timestamp);
+    expect(repo.approve).toHaveBeenCalledWith(input.consultationId, input.timestamp, input.approvedBy);
   });
 
   it("preserves not_found when the consultation does not exist", async () => {
