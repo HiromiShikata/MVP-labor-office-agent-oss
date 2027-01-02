@@ -17,6 +17,9 @@ export async function procedureValuesFind(procedure: ProcedureRecord, ports: { r
     typeof draftValues.hiredOn === "string" ? draftValues.hiredOn : typeof eventValues.hiredOn === "string" ? eventValues.hiredOn : procedure.eventDate;
   const birthDate =
     typeof draftValues.birthDate === "string" ? draftValues.birthDate : typeof eventValues.birthDate === "string" ? eventValues.birthDate : null;
+  const eventValuesForProcedure = { ...eventValues };
+  if (typeof eventValues.birthDate === "string" && typeof hiredOn === "string" && ageAtDate(eventValues.birthDate, hiredOn) === null)
+    delete eventValuesForProcedure.birthDate;
   const ageYears =
     typeof draftValues.ageYears === "number"
       ? draftValues.ageYears
@@ -25,6 +28,7 @@ export async function procedureValuesFind(procedure: ProcedureRecord, ports: { r
         : birthDate && hiredOn
           ? ageAtDate(birthDate, hiredOn)
           : null;
+  const employeePrefecture = employee && "prefecture" in employee && typeof employee.prefecture === "string" ? employee.prefecture : null;
   const sources = [
     employee
       ? {
@@ -34,9 +38,10 @@ export async function procedureValuesFind(procedure: ProcedureRecord, ports: { r
           monthlyPayYen: employee.monthlyPayYen,
         }
       : {},
-    eventValues,
-    draftValues,
     clientPrefecture ? { prefecture: clientPrefecture } : {},
+    eventValuesForProcedure,
+    draftValues,
+    employeePrefecture ? { prefecture: employeePrefecture } : {},
     ageYears === null ? {} : { ageYears },
   ];
   const values = Object.fromEntries(

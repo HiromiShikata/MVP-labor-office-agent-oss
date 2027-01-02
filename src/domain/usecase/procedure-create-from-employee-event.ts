@@ -62,14 +62,8 @@ export async function procedureCreateFromEmployeeEvent(
   const timestamp = ports.timestamp();
   const employee = input.employee;
   const hiredOn = typeof employee.hiredOn === "string" ? employee.hiredOn : null;
-  const isPortalRegistration = ports.requesterRole === "client";
-  const prefecture =
-    typeof employee.prefecture === "string"
-      ? employee.prefecture
-      : isPortalRegistration
-        ? ((await ports.repository.findClientPrefecture?.(input.clientId)) ?? null)
-        : null;
-  const calculatedAgeYears = isPortalRegistration && typeof employee.birthDate === "string" && hiredOn ? ageAtDate(employee.birthDate, hiredOn) : null;
+  const prefecture = typeof employee.prefecture === "string" ? employee.prefecture : ((await ports.repository.findClientPrefecture?.(input.clientId)) ?? null);
+  const calculatedAgeYears = typeof employee.birthDate === "string" && hiredOn ? ageAtDate(employee.birthDate, hiredOn) : null;
   const ageYears = typeof employee.ageYears === "number" ? employee.ageYears : calculatedAgeYears;
   const procedureEmployee = {
     ...employee,
@@ -152,15 +146,10 @@ export async function procedureCreateFromEmployeeEvent(
     ageYears: typeof procedureEmployee.ageYears === "number" ? procedureEmployee.ageYears : null,
   });
   const hiredOnDeadlineOn = hiredOn !== null && isCalendarDate(hiredOn) ? calculateSocialInsuranceAcquisitionDeadline(hiredOn) : null;
-  const questionFields = isPortalRegistration
-    ? [
-        ...missingFields.filter(
-          (fieldKey) =>
-            fieldKey !== "applicableInsurance" && fieldKey !== "ageYears" && (fieldKey !== "prefecture" || procedureEmployee.prefecture === undefined),
-        ),
-        ...(procedureEmployee.ageYears === undefined ? ["birthDate"] : []),
-      ]
-    : missingFields;
+  const questionFields = [
+    ...missingFields.filter((fieldKey) => fieldKey !== "ageYears" && fieldKey !== "prefecture"),
+    ...(procedureEmployee.ageYears === undefined && (!employee.birthDate || (hiredOn !== null && isCalendarDate(hiredOn))) ? ["birthDate"] : []),
+  ];
   if (questionFields.length) {
     if (existing) {
       if (!(await ports.repository.resumeEmployeeEvent({ procedureCaseId, employee: employeeRecord }))) return { outcome: "invalid_procedure_case" };

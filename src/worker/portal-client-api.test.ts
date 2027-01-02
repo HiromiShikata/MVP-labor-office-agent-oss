@@ -218,6 +218,7 @@ describe("portal consultation detail for a client", () => {
 const firstAnswers = { birthDate: "1990-04-02", gender: "女性", hiredOn: "2027-01-13", monthlyPayYen: "320000" };
 const lastAnswers = {
   employmentType: "正社員",
+  applicableInsurance: "健康保険・厚生年金保険・雇用保険",
   address: "東京都港区架空町1-2-3",
   pensionOrPersonalNumber: "123456789012",
   hasDependents: "なし",
@@ -254,7 +255,13 @@ describe("portal procedure answers and detail for a client", () => {
     const detail = await portal.call("/api/procedures/procedure-1");
     expect(detail.body.procedureCase.status).toBe("drafted");
     expect(detail.body.draft).toBeNull();
-    expect(informationValues(detail.body)).toMatchObject({ ...firstAnswers, employmentType: "正社員", address: lastAnswers.address, hasDependents: "なし" });
+    expect(informationValues(detail.body)).toMatchObject({
+      ...firstAnswers,
+      employmentType: "正社員",
+      applicableInsurance: lastAnswers.applicableInsurance,
+      address: lastAnswers.address,
+      hasDependents: "なし",
+    });
     expect(informationValues(detail.body).pensionOrPersonalNumber).toMatch(/^[^0-9A-Za-z]+9012$/);
     expect(JSON.stringify(detail.body)).not.toContain("123456789012");
   });

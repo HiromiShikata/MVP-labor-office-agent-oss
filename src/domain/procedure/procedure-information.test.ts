@@ -15,11 +15,12 @@ describe("listProcedureInformation", () => {
       "hiredOn",
       "monthlyPayYen",
       "employmentType",
+      "applicableInsurance",
       "address",
       "pensionOrPersonalNumber",
       "hasDependents",
     ]);
-    expect(items.map((item) => item.value)).toEqual(Array(9).fill(null));
+    expect(items.map((item) => item.value)).toEqual(Array(10).fill(null));
   });
 
   it.each([
@@ -29,6 +30,31 @@ describe("listProcedureInformation", () => {
     { name: "null as missing", fieldKey: "birthDate", stored: null, expected: null },
   ])("returns $name", ({ fieldKey, stored, expected }) => {
     expect(informationValueOf(fieldKey, { [fieldKey]: stored })).toBe(expected);
+  });
+
+  it.each([
+    { name: "an unsupported prefecture", prefecture: "東京", expectedItem: { fieldKey: "prefecture", value: null } },
+    { name: "a supported prefecture", prefecture: "東京都", expectedItem: undefined },
+  ])("lists $name as expected", ({ prefecture, expectedItem }) => {
+    const items = listProcedureInformation(acquisition, { prefecture });
+    if (expectedItem) {
+      expect(items.find((item) => item.fieldKey === "prefecture")).toMatchObject(expectedItem);
+    }
+    expect(items.some((item) => item.fieldKey === "prefecture")).toBe(expectedItem !== undefined);
+  });
+
+  it("gives an unsupported prefecture the full information shape", () => {
+    const items = listProcedureInformation(acquisition, { prefecture: "東京" });
+    const regularItem = items.find((item) => item.fieldKey === "displayName");
+    if (!regularItem) throw new Error("displayName item is missing");
+    const regularKeys = Object.keys(regularItem).sort();
+    const prefectureItem = items.find((item) => item.fieldKey === "prefecture");
+
+    expect(items.map((item) => Object.keys(item).sort())).toEqual(items.map(() => regularKeys));
+    expect(prefectureItem?.value).toBeNull();
+    expect(prefectureItem?.label).toEqual(expect.any(String));
+    expect(prefectureItem?.label).not.toBe("");
+    expect(prefectureItem?.options).toEqual(expect.any(Array));
   });
 
   it("masks the pension or personal number except its last 4 characters", () => {

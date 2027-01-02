@@ -1,3 +1,4 @@
+import { prefectureHealthRateTenThousandths } from "../premium/prefecture-health-rate";
 import { isCalendarDate } from "./is-calendar-date";
 
 export type ProcedureInformationFormat = "text" | "date" | "yen" | "masked";
@@ -18,6 +19,7 @@ const acquisitionDefinitions: readonly ProcedureInformationDefinition[] = [
   { fieldKey: "hiredOn", label: "資格取得年月日", format: "date", options: [] },
   { fieldKey: "monthlyPayYen", label: "報酬月額", format: "yen", options: [] },
   { fieldKey: "employmentType", label: "雇用区分", format: "text", options: [] },
+  { fieldKey: "applicableInsurance", label: "加入保険", format: "text", options: [] },
   { fieldKey: "address", label: "住所", format: "text", options: [] },
   { fieldKey: "pensionOrPersonalNumber", label: "基礎年金番号または個人番号", format: "masked", options: [] },
   { fieldKey: "hasDependents", label: "扶養の有無", format: "text", options: ["なし", "あり"] },
@@ -38,11 +40,16 @@ const toStoredText = (value: unknown): string | null => {
 
 const maskIdentifier = (value: string) => `••••${value.slice(-4)}`;
 
-export const listProcedureInformation = (kind: string, values: Readonly<Record<string, unknown>>): ProcedureInformationItem[] =>
-  procedureInformationDefinitions(kind).map((definition) => {
+export const listProcedureInformation = (kind: string, values: Readonly<Record<string, unknown>>): ProcedureInformationItem[] => {
+  const items: ProcedureInformationItem[] = procedureInformationDefinitions(kind).map((definition) => {
     const stored = toStoredText(values[definition.fieldKey]);
     return { ...definition, value: stored !== null && definition.format === "masked" ? maskIdentifier(stored) : stored };
   });
+  if (kind === acquisitionKind && typeof values.prefecture === "string" && !Object.hasOwn(prefectureHealthRateTenThousandths, values.prefecture)) {
+    items.push({ fieldKey: "prefecture", label: "都道府県", format: "text", options: [], value: null });
+  }
+  return items;
+};
 
 export const isProcedureInformationAnswer = (fieldKey: string, answer: unknown): boolean => {
   const definition = acquisitionDefinitions.find((candidate) => candidate.fieldKey === fieldKey);
