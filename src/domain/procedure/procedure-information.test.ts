@@ -33,10 +33,12 @@ describe("listProcedureInformation", () => {
   });
 
   it.each([
-    { name: "an unsupported prefecture", prefecture: "東京", expected: null },
-    { name: "a supported prefecture", prefecture: "東京都", expected: "東京都" },
-  ])("lists $name as expected", ({ prefecture, expected }) => {
-    expect(informationValueOf("prefecture", { prefecture })).toBe(expected);
+    { name: "an unsupported prefecture", prefecture: "東京", expectedItem: { fieldKey: "prefecture", value: null } },
+    { name: "a supported prefecture", prefecture: "東京都", expectedItem: undefined },
+  ])("lists $name as expected", ({ prefecture, expectedItem }) => {
+    const items = listProcedureInformation(acquisition, { prefecture });
+    expect(items.find((item) => item.fieldKey === "prefecture")).toEqual(expectedItem);
+    expect(items.some((item) => item.fieldKey === "prefecture")).toBe(expectedItem !== undefined);
   });
 
   it("masks the pension or personal number except its last 4 characters", () => {
