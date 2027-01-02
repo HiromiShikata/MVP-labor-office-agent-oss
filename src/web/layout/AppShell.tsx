@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { Icon, type IconName } from "../components/ui/icon";
-import { adminCollections, portalItems } from "../navigation/navigation";
+import { adminCollections, ownerAdminCollections, portalItems } from "../navigation/navigation";
 
 const navigationIcons: Record<string, IconName> = {
   consultations: "consultations",
@@ -10,6 +10,8 @@ const navigationIcons: Record<string, IconName> = {
   subsidies: "subsidies",
   evidence: "evidence",
   employees: "employees",
+  "audit-log": "evidence",
+  export: "procedures",
 };
 type AppShellProperties = { children: ReactNode; navigation?: "office" | "client" | "none" };
 const weekdayLabels = ["日", "月", "火", "水", "木", "金", "土"];
@@ -19,6 +21,7 @@ export function AppShell({ children, navigation }: AppShellProperties) {
     const path = window.location.pathname;
     return path === "/portal" || path.startsWith("/portal/") ? "client" : "office";
   });
+  const [isOwner, setIsOwner] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const [wide, setWide] = useState<boolean | undefined>(() => (window.matchMedia ? window.matchMedia("(min-width: 768px)").matches : undefined));
   useEffect(() => {
@@ -33,11 +36,21 @@ export function AppShell({ children, navigation }: AppShellProperties) {
   useEffect(() => {
     if (navigation) return;
     fetch("/api/me")
-      .then((response) => (response.ok ? (response.json() as Promise<{ role: "office" | "client" }>) : Promise.reject()))
-      .then((principal) => setRole(principal.role === "client" ? "client" : "office"))
+      .then((response) => (response.ok ? (response.json() as Promise<{ role: "office" | "client" | "Owner" }>) : Promise.reject()))
+      .then((principal) => {
+        setRole(principal.role === "client" ? "client" : "office");
+        setIsOwner(principal.role === "Owner");
+      })
       .catch(() => undefined);
   }, [navigation]);
-  const items = navigation === "none" ? [] : navigation === "client" || (navigation === undefined && role === "client") ? portalItems : adminCollections;
+  const items =
+    navigation === "none"
+      ? []
+      : navigation === "client" || (navigation === undefined && role === "client")
+        ? portalItems
+        : isOwner
+          ? [...adminCollections, ...ownerAdminCollections]
+          : adminCollections;
   const currentPath = window.location.pathname;
   const navigationLink = (item: (typeof items)[number], className: string) => (
     <a
