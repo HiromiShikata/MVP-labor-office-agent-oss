@@ -68,6 +68,28 @@ const seedDatabase = async () => {
   database.prepare("INSERT INTO tenants(id,name,created_at) VALUES (?,?,?),(?,?,?)").run("tenant-a", "Tenant A", now, "tenant-b", "Tenant B", now);
   database
     .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?),(?,?,?,?,?,?,?,?)",
+    )
+    .run(
+      "tenant-a",
+      "cus_tenant_a",
+      "sub_tenant_a",
+      "active",
+      now,
+      "2027-01-27T00:00:00.000Z",
+      0,
+      now,
+      "tenant-b",
+      "cus_tenant_b",
+      "sub_tenant_b",
+      "active",
+      now,
+      "2027-01-27T00:00:00.000Z",
+      0,
+      now,
+    );
+  database
+    .prepare(
       "INSERT INTO clients(id,name,prefecture,municipality,industry,employee_band,created_at,tenant_id) VALUES (?,?,?,?,?,?,?,?),(?,?,?,?,?,?,?,?),(?,?,?,?,?,?,?,?)",
     )
     .run(

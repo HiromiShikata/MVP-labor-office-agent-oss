@@ -1,19 +1,29 @@
 import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
+import { ConsoleUnexpectedSubscriptionNotifier } from "../adapter/console/ConsoleUnexpectedSubscriptionNotifier";
 import { WebCryptoPasswordHasher } from "../adapter/crypto/WebCryptoPasswordHasher";
 import { WebCryptoSecretBox } from "../adapter/crypto/WebCryptoSecretBox";
 import { WebCryptoSsoLoginSecretGenerator } from "../adapter/crypto/WebCryptoSsoLoginSecretGenerator";
+import { WebCryptoStripeSignatureVerifier } from "../adapter/crypto/WebCryptoStripeSignatureVerifier";
 import { D1AuditEventRepository } from "../adapter/d1/D1AuditEventRepository";
 import { D1ClientRepository } from "../adapter/d1/D1ClientRepository";
 import { D1OperatorErrorEventRepository } from "../adapter/d1/D1OperatorErrorEventRepository";
 import { D1OrganizationRepository } from "../adapter/d1/D1OrganizationRepository";
 import { D1RoleRepository } from "../adapter/d1/D1RoleRepository";
+import { D1StripeCheckoutAttemptRepository } from "../adapter/d1/D1StripeCheckoutAttemptRepository";
+import { D1StripeSubscriptionEventStore } from "../adapter/d1/D1StripeSubscriptionEventStore";
+import { D1StripeWebhookEventRepository } from "../adapter/d1/D1StripeWebhookEventRepository";
+import { D1SubscriptionRepository } from "../adapter/d1/D1SubscriptionRepository";
+import { D1TenantContractRepository } from "../adapter/d1/D1TenantContractRepository";
 import { D1TenantDataRepository } from "../adapter/d1/D1TenantDataRepository";
 import { D1TenantSsoConnectionRepository } from "../adapter/d1/D1TenantSsoConnectionRepository";
 import { D1TenantSsoLoginAttemptRepository } from "../adapter/d1/D1TenantSsoLoginAttemptRepository";
+import { D1TermsConsentRepository } from "../adapter/d1/D1TermsConsentRepository";
+import { D1TermsVersionRepository } from "../adapter/d1/D1TermsVersionRepository";
 import { D1UserClientRepository } from "../adapter/d1/D1UserClientRepository";
 import { FetchOidcClient } from "../adapter/oidc/FetchOidcClient";
 import { createSesMailSenderFromEnv } from "../adapter/ses/createSesMailSenderFromEnv";
+import { FetchStripeClient } from "../adapter/stripe/FetchStripeClient";
 import type { OperatorErrorNotificationDeps } from "../domain/error-notification/operator-error-notification-deps";
 import { recordHttpErrorEvent } from "../domain/error-notification/record-http-error-event";
 import { runScheduledWithOperatorNotice } from "../domain/error-notification/run-scheduled-with-operator-notice";
@@ -81,9 +91,11 @@ import { registerEvidenceRoutes } from "./routes/evidence-routes";
 import { registerGrantRoutes } from "./routes/grant-routes";
 import { registerMeRoutes } from "./routes/me-routes";
 import { registerProcedureRoutes } from "./routes/procedure-routes";
+import { type StripeBillingDeps, stripeBillingRoutes } from "./stripe-billing-routes";
 
 import { tenantCreateHandler, tenantListHandler } from "./tenant-handlers";
 import { tenantSettingsGetHandler, tenantSettingsUpdateHandler } from "./tenant-settings-handler";
+import { tenantSubscriptionDenial } from "./tenant-subscription-gate";
 import { termsRoutes } from "./terms-routes";
 import { userCreateHandler } from "./user-create-handler";
 import { userImportHandler } from "./user-import-handler";
@@ -201,7 +213,13 @@ const routeScope = (_method: string, path: string): PermissionScope | null => {
 app.use("/*", async (c, next) => {
   if (isTenantAuthEnabled(c.env)) {
     const path = new URL(c.req.url).pathname;
-    if (path === "/health" || path === "/api/notice" || path === "/api/terms/current" || (path.startsWith("/api/auth/") && path !== "/api/auth/me")) {
+    if (
+      path === "/health" ||
+      path === "/api/notice" ||
+      path === "/api/stripe/webhook" ||
+      path === "/api/terms/current" ||
+      (path.startsWith("/api/auth/") && path !== "/api/auth/me")
+    ) {
       c.set("user", null);
       c.set("clientCompanyScope", null);
       await next();
@@ -228,6 +246,16 @@ app.use("/*", async (c, next) => {
     return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": 'Basic realm="labor-office-agent-mvp"' } });
   await next();
   if (c.res.status === 404 && !c.req.path.startsWith("/api/") && c.req.path !== "/health") return c.env.ASSETS.fetch(c.req.raw);
+});
+app.use("/api/*", async (c, next) => {
+  const denial = await tenantSubscriptionDenial({
+    path: new URL(c.req.url).pathname,
+    env: c.env,
+    user: currentUser(c),
+    subscriptionRepository: new D1SubscriptionRepository(c.env.DB),
+  });
+  if (denial) return denial;
+  await next();
 });
 app.use("/*", async (c, next) => {
   if (!isTenantAuthEnabled(c.env)) return next();
@@ -324,6 +352,38 @@ app.get("/api/auth/me", (c) => {
   if (!user) return jsonError("unauthorized", 401);
   return c.json({ user: { kind: c.get("clientCompanyScope")?.kind === "client" ? "client" : "office" } });
 });
+const stripeBillingDeps = (env: Env): StripeBillingDeps => ({
+  sessionUserResolver: {
+    resolve: async (token) => {
+      const user = await userSessionResolve(
+        { token, timestamp: now() },
+        { userRepository: userRepository(env), sessionRepository: userSessionRepository(env), sessionTokenCodec: userSessionTokenCodec() },
+      );
+      if (user === null) return null;
+      const grantedScopes = user.tenantId ? await new D1RoleRepository(env.DB).listScopesForUser(user.tenantId, user.id) : [];
+      return { user, grantedScopes };
+    },
+  },
+  subscriptionRepository: new D1SubscriptionRepository(env.DB),
+  stripeClient: new FetchStripeClient({ secretKey: env.STRIPE_SECRET_KEY ?? "" }),
+  webhookSignatureVerifier: new WebCryptoStripeSignatureVerifier(),
+  webhookEventRepository: new D1StripeWebhookEventRepository(env.DB),
+  subscriptionChangeNotifier: { notify: async () => {} },
+  tenantContractRepository: new D1TenantContractRepository(env.DB),
+  subscriptionEventStore: new D1StripeSubscriptionEventStore(env.DB, () => id()),
+  unexpectedSubscriptionNotifier: new ConsoleUnexpectedSubscriptionNotifier(),
+  checkoutAttemptRepository: new D1StripeCheckoutAttemptRepository(env.DB),
+  termsVersionRepository: new D1TermsVersionRepository(env.DB),
+  termsConsentRepository: new D1TermsConsentRepository(env.DB),
+  newId: () => id(),
+  clock: { nowUnixSeconds: () => Math.floor(Date.now() / 1000) },
+});
+const stripeBillingResponse = (c: { req: { raw: Request }; env: Env }) => {
+  if (!isTenantAuthEnabled(c.env)) return jsonError("not_found", 404);
+  return stripeBillingRoutes(stripeBillingDeps(c.env)).fetch(c.req.raw, c.env);
+};
+app.all("/api/billing/*", (c) => stripeBillingResponse(c));
+app.post("/api/stripe/webhook", (c) => stripeBillingResponse(c));
 app.post("/api/auth/login", async (c) => {
   if (!isTenantAuthEnabled(c.env)) return jsonError("not_found", 404);
   const input = await readJson<{ email: string; password: string }>(c.req.raw);

@@ -138,6 +138,9 @@ export class D1TenantDataRepository implements TenantDataRepository {
       "DELETE FROM users WHERE tenant_id=?",
       "DELETE FROM roles WHERE tenant_id=?",
       "DELETE FROM clients WHERE tenant_id=?",
+      "DELETE FROM tenant_subscriptions WHERE tenant_id=?",
+      "DELETE FROM stripe_webhook_events WHERE tenant_id=?",
+      "DELETE FROM stripe_checkout_attempts WHERE tenant_id=?",
       "DELETE FROM tenants WHERE id=?",
     ];
     await this.db.batch(

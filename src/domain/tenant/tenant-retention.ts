@@ -8,3 +8,6 @@ export function tenantRetentionStatus(input: { contractEndedAt: string | null; n
   const deletionDueAt = Date.parse(input.contractEndedAt) + TENANT_RETENTION_DAYS * 24 * 60 * 60 * 1000;
   return Date.parse(input.now) < deletionDueAt ? "export-available" : "deletion-due";
 }
+
+export const tenantExportDeadlineAt = (contractEndedAt: string): string =>
+  new Date(Date.parse(contractEndedAt) + TENANT_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();

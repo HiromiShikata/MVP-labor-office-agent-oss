@@ -56,6 +56,11 @@ const seed = async () => {
   const hash = await new WebCryptoPasswordHasher().hash("password");
   database.prepare("INSERT INTO tenants(id,name,created_at) VALUES (?,?,?)").run("tenant-a", "Tenant A", "2026-12-27T00:00:00.000Z");
   database
+    .prepare(
+      "INSERT INTO tenant_subscriptions(tenant_id,stripe_customer_id,stripe_subscription_id,status,current_period_start,current_period_end,cancel_at_period_end,updated_at) VALUES (?,?,?,?,?,?,?,?)",
+    )
+    .run("tenant-a", "cus_a", "sub_a", "active", "2026-12-27T00:00:00.000Z", "2027-01-01T00:00:00.000Z", 0, "2026-12-27T00:00:00.000Z");
+  database
     .prepare("INSERT INTO users(id,tenant_id,email,password_hash,role,created_at) VALUES (?,?,?,?,?,?),(?,?,?,?,?,?)")
     .run(
       "owner-a",

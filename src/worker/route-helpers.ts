@@ -42,6 +42,9 @@ export type Env = {
   LOGIN_PAIR_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   LOGIN_IP_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   SSO_START_IP_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
+  STRIPE_PRICE_ID?: string;
   PRODUCT_NAME?: string;
   PRICE_MONTHLY_TAX_INCLUDED_YEN?: string;
   PRICE_MONTHLY_TAX_EXCLUDED_YEN?: string;
