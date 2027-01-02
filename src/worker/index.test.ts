@@ -1870,6 +1870,50 @@ describe("remaining backend contract", () => {
     expect(await response.json()).toEqual({ error: "unsupported_monthly_remuneration" });
   });
 
+  it("creates an employee event for Tokyo at a supported remuneration", async () => {
+    const db = createDatabase();
+    await grantConsent(db);
+    const response = await jsonRequest("/api/employee-events", db, {
+      clientId: "client-1",
+      kind: "join",
+      employee: {
+        displayName: "Employee",
+        hiredOn: "2026-04-01",
+        employmentType: "正社員",
+        monthlyPayYen: 198000,
+        applicableInsurance: "健康・雇用",
+        address: "address",
+        prefecture: "東京都",
+        municipality: "新宿区",
+        ageYears: 37,
+      },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: "drafted" });
+  });
+
+  it("returns unsupported_prefecture for an unknown prefecture", async () => {
+    const db = createDatabase();
+    await grantConsent(db);
+    const response = await jsonRequest("/api/employee-events", db, {
+      clientId: "client-1",
+      kind: "join",
+      employee: {
+        displayName: "Employee",
+        hiredOn: "2026-04-01",
+        employmentType: "正社員",
+        monthlyPayYen: 320000,
+        applicableInsurance: "健康・雇用",
+        address: "address",
+        prefecture: "架空県",
+        municipality: "架空市",
+        ageYears: 37,
+      },
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "unsupported_prefecture", prefecture: "架空県" });
+  });
+
   it("returns needs_review for an AI generation failure", async () => {
     const db = createDatabase();
     await grantConsent(db);

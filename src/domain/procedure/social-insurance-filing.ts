@@ -1,4 +1,4 @@
-import { calculateEmployeePremium, findPremiumRateRow } from "../premium/calculate-employee-premium";
+import { buildPremiumRateRow, calculateEmployeePremium, findPremiumRateRow, UnsupportedPrefectureError } from "../premium/calculate-employee-premium";
 
 export type PremiumBreakdownItem = { item: "health" | "care" | "support" | "pension"; rate: number; employeeAmountYen: number };
 export type SocialInsuranceFiling = {
@@ -16,25 +16,32 @@ export function buildSocialInsuranceFiling(input: {
   ageYears: number;
   fiscalYearMonth: string;
 }): SocialInsuranceFiling | null {
+  let premium: ReturnType<typeof calculateEmployeePremium>;
+  try {
+    premium = calculateEmployeePremium({
+      standardRemunerationYen: input.monthlyPayYen,
+      prefecture: input.prefecture,
+      ageYears: input.ageYears,
+      fiscalYearMonth: input.fiscalYearMonth,
+    });
+  } catch (error) {
+    if (error instanceof UnsupportedPrefectureError) return null;
+    throw error;
+  }
   const row = findPremiumRateRow(input.monthlyPayYen);
-  if (!row || input.prefecture !== "千葉県") return null;
-  const premium = calculateEmployeePremium({
-    standardRemunerationYen: input.monthlyPayYen,
-    prefecture: input.prefecture,
-    ageYears: input.ageYears,
-    fiscalYearMonth: input.fiscalYearMonth,
-  });
-  const standardYen = row.standardRemunerationYen;
+  if (!row) return null;
+  const breakdownRow = buildPremiumRateRow({ grade: row.grade, prefecture: input.prefecture });
+  const standardYen = breakdownRow.standardRemunerationYen;
   const items: PremiumBreakdownItem[] = [
-    { item: "health", rate: roundRate(row.healthFullYen, standardYen), employeeAmountYen: premium.healthYen },
-    { item: "care", rate: roundRate(row.healthCareFullYen - row.healthFullYen, standardYen), employeeAmountYen: premium.careYen },
-    { item: "support", rate: roundRate(row.supportFullYen, standardYen), employeeAmountYen: premium.supportYen },
-    { item: "pension", rate: roundRate(row.pensionFullYen, standardYen), employeeAmountYen: premium.pensionYen },
+    { item: "health", rate: roundRate(breakdownRow.healthFullYen, standardYen), employeeAmountYen: premium.healthYen },
+    { item: "care", rate: roundRate(breakdownRow.healthCareFullYen - breakdownRow.healthFullYen, standardYen), employeeAmountYen: premium.careYen },
+    { item: "support", rate: roundRate(breakdownRow.supportFullYen, standardYen), employeeAmountYen: premium.supportYen },
+    { item: "pension", rate: roundRate(breakdownRow.pensionFullYen, standardYen), employeeAmountYen: premium.pensionYen },
   ];
   return {
     monthlyPayYen: input.monthlyPayYen,
-    health: { grade: row.grade, standardRemunerationYen: standardYen },
-    pension: row.pensionGrade === null ? null : { grade: row.pensionGrade, standardRemunerationYen: standardYen },
+    health: { grade: breakdownRow.grade, standardRemunerationYen: standardYen },
+    pension: breakdownRow.pensionGrade === null ? null : { grade: breakdownRow.pensionGrade, standardRemunerationYen: standardYen },
     premiumBreakdown: items.filter((item) => item.employeeAmountYen > 0),
   };
 }

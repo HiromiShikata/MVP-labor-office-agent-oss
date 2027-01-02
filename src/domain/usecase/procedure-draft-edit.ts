@@ -1,4 +1,4 @@
-import { calculateEmployeePremium } from "../premium/calculate-employee-premium";
+import { calculateEmployeePremium, UnsupportedPrefectureError } from "../premium/calculate-employee-premium";
 import { calculateSocialInsuranceAcquisitionDeadline } from "../procedure/acquisition-deadline";
 import { listMissingRequiredFields } from "../procedure/missing-required-fields";
 import type { DraftRecord, ProcedureRepository } from "./adapter-interface/repository/procedure-repository";
@@ -6,6 +6,7 @@ import type { DraftRecord, ProcedureRepository } from "./adapter-interface/repos
 export type ProcedureDraftEditInput = { procedureCaseId: string; body: unknown; editedBy: string; editedAt: string };
 export type ProcedureDraftEditResult =
   | { ok: true; draft: DraftRecord; deadlineOn: string }
+  | { ok: false; error: "unsupported_prefecture"; prefecture: string }
   | {
       ok: false;
       error: "not_found" | "not_editable" | "invalid_request" | "invalid_hired_on" | "unsupported_monthly_remuneration" | "missing_required_fields";
@@ -58,7 +59,8 @@ export async function procedureDraftEdit(input: ProcedureDraftEditInput, ports: 
       ageYears: fields.ageYears as number,
       fiscalYearMonth: hiredOn.slice(0, 7),
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof UnsupportedPrefectureError) return { ok: false, error: "unsupported_prefecture", prefecture: error.prefecture };
     return { ok: false, error: "unsupported_monthly_remuneration" };
   }
   const edited = await ports.repository.editDraft({

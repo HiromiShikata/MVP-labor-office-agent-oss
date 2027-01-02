@@ -320,6 +320,19 @@ describe("PortalEmployeePage", () => {
     );
   });
 
+  it("shows the prefecture-specific reason for an unsupported prefecture", async () => {
+    installFetchRouter({
+      "GET /api/employees?clientId=client-1&limit=50&offset=0": () => jsonResponse({ employees, total: 1 }),
+      "POST /api/employee-events": () => jsonResponse({ error: "unsupported_prefecture", prefecture: "架空県" }, 400),
+    });
+    render(<PortalEmployeePage />);
+    await screen.findByText("架空花子");
+    fireEvent.click(screen.getByRole("button", { name: "入社を登録" }));
+    fill(/氏名/, "架空 太郎");
+    fireEvent.click(screen.getByRole("button", { name: "入社を登録" }));
+    expect(await screen.findByText("顧問先の都道府県（架空県）の健康保険料率が登録されていないため、保険料を計算できません")).toBeTruthy();
+  });
+
   it("posts a leave event for the chosen employee", async () => {
     const fetchMock = installEmployeeRouter();
     render(<PortalEmployeePage />);

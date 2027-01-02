@@ -21,7 +21,7 @@ describe("calculateEmployeePremium", () => {
     },
     {
       name: "rejects an unsupported prefecture",
-      input: { standardRemunerationYen: 320000, prefecture: "大阪府", ageYears: 40, fiscalYearMonth: "2026-04" },
+      input: { standardRemunerationYen: 320000, prefecture: "架空県", ageYears: 40, fiscalYearMonth: "2026-04" },
       expectedError: true,
     },
     {
