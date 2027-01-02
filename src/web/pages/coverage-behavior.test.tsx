@@ -139,7 +139,14 @@ describe("screen behavior contracts", () => {
   it("updates the portal consultation query after the successful list loads", async () => {
     window.history.pushState({}, "", "/portal/consultations");
     router({
-      "GET /api/notice": response({ purpose: "利用目的", retention: "保存期間", scope: "範囲", noticeVersion: "v4" }),
+      "GET /api/notice": response({
+        purpose: "利用目的",
+        retention: "保存期間",
+        answerReview: "回答",
+        processing: "処理",
+        consent: "同意",
+        noticeVersion: "v4",
+      }),
       "GET /api/me": response({ role: "client", clientId: "client-1" }),
       "GET /api/consultations?clientId=client-1&limit=50&offset=0": response({ consultations: [], total: 0 }),
       "GET /api/consultations?clientId=client-1&q=%E5%B9%B4%E9%87%91&limit=50&offset=0": response({ consultations: [], total: 0 }),
