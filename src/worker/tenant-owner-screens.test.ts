@@ -41,7 +41,14 @@ const createD1Database = (database: SqliteDatabase) => {
 };
 
 const environment = () =>
-  ({ DB: db, TENANT_AUTH_ENABLED: "true", CREDENTIAL_ATTEMPT_LIMIT: "disabled", BASIC_AUTH_USERNAME: "office", BASIC_AUTH_PASSWORD: "secret" }) as never;
+  ({
+    DB: db,
+    TENANT_AUTH_ENABLED: "true",
+    WEB_SCREENS_ENABLED: "true",
+    CREDENTIAL_ATTEMPT_LIMIT: "disabled",
+    BASIC_AUTH_USERNAME: "office",
+    BASIC_AUTH_PASSWORD: "secret",
+  }) as never;
 const get = (path: string) => app.request(path, { headers: { cookie } }, environment());
 
 beforeAll(async () => {

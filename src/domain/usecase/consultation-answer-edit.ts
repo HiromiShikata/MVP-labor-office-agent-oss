@@ -4,7 +4,7 @@ export type ConsultationAnswerEditResult =
   { outcome: "updated"; consultationId: string; body: string } | { outcome: "invalid_body" | "not_found" | "already_replied" };
 
 export async function consultationAnswerEdit(
-  input: { consultationId: string; body: string; createdAt: string },
+  input: { consultationId: string; body: string; createdAt: string; markHumanEdit?: boolean },
   ports: { repository: ConsultationRepository; createId?: () => string },
 ): Promise<ConsultationAnswerEditResult> {
   if (!input.body.trim() || input.body.length > 5000) return { outcome: "invalid_body" };
@@ -12,7 +12,10 @@ export async function consultationAnswerEdit(
   if (!consultation) return { outcome: "not_found" };
   if (consultation.status === "replied") return { outcome: "already_replied" };
   if (!ports.repository.updateAnswerBody) return { outcome: "not_found" };
-  const updated = await ports.repository.updateAnswerBody(input.consultationId, input.body);
+  const updated =
+    input.markHumanEdit === undefined
+      ? await ports.repository.updateAnswerBody(input.consultationId, input.body)
+      : await ports.repository.updateAnswerBody(input.consultationId, input.body, input.markHumanEdit);
   if (!updated) return { outcome: "already_replied" };
   await ports.repository.createAgentRun({
     id: ports.createId?.() ?? crypto.randomUUID(),

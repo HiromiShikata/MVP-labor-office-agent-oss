@@ -33,3 +33,4 @@ export const Records: StoryObj<typeof meta> = {
     onOffsetChange: () => undefined,
   },
 };
+export const WithoutApproval: StoryObj<typeof meta> = { args: { ...Records.args, canApprove: false } };

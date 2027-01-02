@@ -47,7 +47,7 @@ describe("D1TenantRepository", () => {
       .run("owner-a", "tenant-a", "owner@example.com", "hash", "Owner", "2026-12-27T00:00:00.000Z");
     const repository = new D1TenantRepository(db);
     await expect(repository.listTenantSummaries()).resolves.toEqual([
-      { id: "tenant-a", name: "Tenant A", ownerEmail: "owner@example.com", createdAt: "2026-12-27T00:00:00.000Z" },
+      { id: "tenant-a", name: "Tenant A", ownerName: null, ownerEmail: "owner@example.com", createdAt: "2026-12-27T00:00:00.000Z" },
     ]);
     database.close();
   });

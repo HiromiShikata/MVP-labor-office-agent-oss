@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { UNWRITTEN_ANSWER_BODY } from "../../../domain/consultation/unwritten-answer-body";
 import { articleExcerpt } from "../../../domain/law/article-excerpt";
 import { fetchJson } from "../../api/api-client";
 import { fetchPrincipal } from "../../api/principal";
@@ -8,6 +9,7 @@ import { Card } from "../../components/ui/card";
 import { Icon, reasonIconName } from "../../components/ui/icon";
 import { TabsList, TabsTrigger } from "../../components/ui/tabs";
 import { Textarea } from "../../components/ui/textarea";
+import { can, useSession } from "../../session/permissions";
 import { reasonLabel } from "../consultation-list/domain/reason-label";
 import { StateMessage } from "../shared";
 
@@ -16,8 +18,10 @@ type Consultation = {
   id: string;
   clientId?: string;
   subject?: string;
+  answerHumanWritten?: boolean;
   question?: string;
   status: string;
+  createdAt?: string;
   clientName?: string;
   topic?: string;
   label?: string;
@@ -28,6 +32,11 @@ type AgentRun = { id: string; task: string; decision: string; confidence: number
 type DetailResponse = { consultation: Consultation };
 type RunsResponse = { agentRuns: AgentRun[] };
 export function ConsultationDetailPage() {
+  const session = useSession();
+  const canView = can(session, "consultation-view");
+  const canApprove = can(session, "answer-approve-reply");
+  const canEditAnswer = can(session, "answer-draft-edit");
+  const canViewRuns = can(session, "ai-usage-record-view");
   const id = window.location.pathname.split("/").pop() ?? "";
   const clientId = new URLSearchParams(window.location.search).get("clientId");
   const [consultation, setConsultation] = useState<Consultation | null>(null);
@@ -41,19 +50,22 @@ export function ConsultationDetailPage() {
   const [actionError, setActionError] = useState(false);
   const [tab, setTab] = useState<"answer" | "runs">("answer");
   useEffect(() => {
+    if (!canView) return;
     Promise.all([fetchJson<DetailResponse>(`/api/consultations/${id}?clientId=${encodeURIComponent(clientId ?? "")}`), fetchPrincipal().catch(() => null)])
       .then(async ([detail, authenticatedPrincipal]) => {
         setConsultation(detail.consultation);
         setOfficeRole(authenticatedPrincipal !== null && authenticatedPrincipal.role !== "client");
-        try {
-          const runResponse = await fetchJson<RunsResponse>(`/api/agent-runs?consultationId=${encodeURIComponent(id)}&limit=50&offset=0`);
-          setRuns(runResponse.agentRuns);
-        } catch {
-          setRunsAvailable(false);
-        }
+        if (canViewRuns)
+          try {
+            const runResponse = await fetchJson<RunsResponse>(`/api/agent-runs?consultationId=${encodeURIComponent(id)}&limit=50&offset=0`);
+            setRuns(runResponse.agentRuns);
+          } catch {
+            setRunsAvailable(false);
+          }
+        else setRunsAvailable(false);
       })
       .catch(() => setError(true));
-  }, [id, clientId]);
+  }, [id, clientId, canView, canViewRuns]);
   const approve = () => {
     setSaveError(false);
     setActionError(false);
@@ -64,7 +76,7 @@ export function ConsultationDetailPage() {
   };
   const startEditing = () => {
     const currentAnswer = typeof consultation?.answer === "string" ? consultation.answer : (consultation?.answer?.body ?? "");
-    setDraftBody(currentAnswer);
+    setDraftBody(currentAnswer === UNWRITTEN_ANSWER_BODY ? "" : currentAnswer);
     setEditing(true);
   };
   const cancelEditing = () => {
@@ -80,7 +92,13 @@ export function ConsultationDetailPage() {
     })
       .then(({ answer: savedAnswer }) => {
         setConsultation((current) =>
-          current ? { ...current, answer: typeof current.answer === "string" ? savedAnswer.body : { ...current.answer, body: savedAnswer.body } } : current,
+          current
+            ? {
+                ...current,
+                answerHumanWritten: true,
+                answer: typeof current.answer === "string" ? savedAnswer.body : { ...current.answer, body: savedAnswer.body },
+              }
+            : current,
         );
         setEditing(false);
       })
@@ -91,8 +109,12 @@ export function ConsultationDetailPage() {
   const answer = typeof consultation.answer === "string" ? consultation.answer : consultation.answer?.body;
   const citations = typeof consultation.answer === "string" ? [] : (consultation.answer?.citations ?? []);
   const confidence = typeof consultation.answer === "string" ? undefined : consultation.answer?.confidence;
+  const aiDraftExists = answer !== undefined && answer !== UNWRITTEN_ANSWER_BODY && consultation.answerHumanWritten !== true;
+  const displayedConfidence = aiDraftExists ? confidence : undefined;
   const automatic = consultation.status === "auto_answered" || Boolean(consultation.label);
-  const summary = [consultation.clientName, confidence !== undefined ? `確信度 ${Math.round(confidence * 100)}%` : undefined].filter(Boolean).join(" · ");
+  const summary = [consultation.clientName, displayedConfidence !== undefined ? `確信度 ${Math.round(displayedConfidence * 100)}%` : undefined]
+    .filter(Boolean)
+    .join(" · ");
   const answerLines = (answer ?? "")
     .split("\n")
     .filter((line) => line.trim() !== "")
@@ -121,19 +143,22 @@ export function ConsultationDetailPage() {
             {consultation.reasons?.map((reason) => (
               <Badge className="bg-[var(--color-warning-background)] text-[var(--color-warning)]" data-testid="reason-badge" key={reason}>
                 <Icon name={reasonIconName(reason)} className="size-3" />
-                {reasonLabel(reason, consultation.answer ? citations.length : undefined)}
+                {reasonLabel(reason, consultation.answer ? citations.length : undefined, consultation.createdAt)}
               </Badge>
             ))}
             {summary ? <span>{summary}</span> : null}
-            {consultation.clientName && confidence !== undefined ? <span className="sr-only">確信度 {Math.round(confidence * 100)}%</span> : null}
+            {consultation.clientName && displayedConfidence !== undefined ? (
+              <span className="sr-only">確信度 {Math.round(displayedConfidence * 100)}%</span>
+            ) : null}
           </div>
         </div>
-        {consultation.status !== "replied" && !automatic ? (
+        {canApprove && consultation.status !== "replied" && !automatic ? (
           <div className="self-start">
-            <Button className="whitespace-nowrap" onClick={approve}>
+            <Button className="whitespace-nowrap" disabled={editing || answer === UNWRITTEN_ANSWER_BODY} onClick={approve}>
               承認して返信
             </Button>
-            {actionError ? <div role="alert">承認して返信できません</div> : null}
+            {answer === UNWRITTEN_ANSWER_BODY ? <div>回答を書いて保存するまで承認できません。</div> : null}
+            {actionError ? <div role="alert">承認できません</div> : null}
           </div>
         ) : null}
       </div>
@@ -158,10 +183,15 @@ export function ConsultationDetailPage() {
             <p>{consultation.question ?? ""}</p>
           </Card>
           <Card className="mb-6">
-            <h2 className="mb-4 text-base font-medium leading-6">AI の回答案</h2>
+            <h2 className="mb-4 text-base font-medium leading-6">{aiDraftExists ? "AI の回答案" : "回答"}</h2>
             {editing ? (
               <div className="space-y-3">
-                <Textarea aria-label="AI の回答案" className="min-h-40 w-full" value={draftBody} onChange={(event) => setDraftBody(event.target.value)} />
+                <Textarea
+                  aria-label={aiDraftExists ? "AI の回答案" : "回答"}
+                  className="min-h-40 w-full"
+                  value={draftBody}
+                  onChange={(event) => setDraftBody(event.target.value)}
+                />
                 {saveError ? <div role="alert">保存できませんでした</div> : null}
                 <div className="flex gap-2">
                   <Button onClick={saveEditing}>保存</Button>
@@ -172,14 +202,17 @@ export function ConsultationDetailPage() {
               </div>
             ) : (
               <>
-                {answerLines.map(({ line, key }) => (
-                  <p className="mb-4" key={key}>
-                    {line}
-                  </p>
-                ))}
-                {officeRole && consultation.status !== "replied" && answer !== undefined ? (
+                {answer === UNWRITTEN_ANSWER_BODY ? <p>AI の回答案はありません。回答を書いて保存してください。</p> : null}
+                {answer !== UNWRITTEN_ANSWER_BODY
+                  ? answerLines.map(({ line, key }) => (
+                      <p className="mb-4" key={key}>
+                        {line}
+                      </p>
+                    ))
+                  : null}
+                {canEditAnswer && officeRole && consultation.status !== "replied" && answer !== undefined ? (
                   <Button onClick={startEditing} variant="outline">
-                    編集
+                    {answer === UNWRITTEN_ANSWER_BODY ? "回答を書く" : "編集"}
                   </Button>
                 ) : null}
               </>
@@ -211,10 +244,10 @@ export function ConsultationDetailPage() {
                 }
               >
                 <Icon name={run.task === "human_edit" ? "humanEdit" : "automatic"} className="size-3" />
-                {run.task === "human_edit" ? "社労士による編集" : run.task}
+                {run.task === "human_edit" ? "社労士による編集" : "AI の回答案"}
               </Badge>
               <span aria-hidden="true">·</span>
-              <span>{run.decision}</span>
+              <span>{run.decision === "needs_review" ? "要確認" : run.decision === "human_edit" ? "修正済み" : run.decision}</span>
             </div>
           ))}
         </Card>

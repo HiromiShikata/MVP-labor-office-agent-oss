@@ -35,3 +35,14 @@ describe("TableHead and TableCell", () => {
     expect([...screen.getByRole("cell").classList]).toEqual(["p-2"]);
   });
 });
+
+describe("Table compactOnNarrow", () => {
+  it.each([
+    { compactOnNarrow: true, expected: ["w-full", "text-left", "[&_th]:text-balance", "max-sm:[&_th]:px-1", "max-sm:[&_td]:px-1"] },
+    { compactOnNarrow: false, expected: ["w-full", "text-left"] },
+  ])("sets the narrow screen classes when compactOnNarrow is $compactOnNarrow", ({ compactOnNarrow, expected }) => {
+    render(<Table compactOnNarrow={compactOnNarrow} />);
+
+    expect([...screen.getByRole("table").classList]).toEqual(expected);
+  });
+});

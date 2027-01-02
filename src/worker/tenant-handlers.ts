@@ -7,18 +7,21 @@ import { D1UserRepository } from "../adapter/d1/D1UserRepository";
 import { createTenant } from "../domain/usecase/tenant-create";
 import { listTenants } from "../domain/usecase/tenant-list";
 import type { User } from "../domain/user/user";
+import { isWebScreensEnabled } from "./web-screens-flag";
 
-type HandlerContext = Context<{ Bindings: { DB: D1Database }; Variables: { user: User | null } }>;
+type HandlerContext = Context<{ Bindings: { DB: D1Database; WEB_SCREENS_ENABLED?: string }; Variables: { user: User | null } }>;
 export const tenantListHandler = async (c: HandlerContext) => {
   const actor = c.get("user");
   if (!actor) return c.json({ error: "forbidden" }, 403);
   const result = await listTenants({ tenantRepository: new D1TenantRepository(c.env.DB) }, { actor });
-  return result.ok ? c.json({ tenants: result.tenants }) : c.json({ error: result.error }, 403);
+  if (!result.ok) return c.json({ error: result.error }, 403);
+  if (isWebScreensEnabled(c.env)) return c.json({ tenants: result.tenants });
+  return c.json({ tenants: result.tenants.map(({ id, name, ownerEmail, createdAt }) => ({ id, name, ownerEmail, createdAt })) });
 };
 export const tenantCreateHandler = async (c: HandlerContext) => {
   const actor = c.get("user");
   if (!actor) return c.json({ error: "forbidden" }, 403);
-  let input: { name?: unknown; ownerEmail?: unknown };
+  let input: { name?: unknown; ownerName?: unknown; ownerEmail?: unknown };
   try {
     input = await c.req.json();
   } catch {
@@ -33,10 +36,24 @@ export const tenantCreateHandler = async (c: HandlerContext) => {
       initialPasswordGenerator: new WebCryptoInitialPasswordGenerator(),
       auditEventRepository: new D1AuditEventRepository(c.env.DB),
     },
-    { actor, name: input.name, ownerEmail: input.ownerEmail },
+    {
+      actor,
+      name: input.name,
+      ownerName: isWebScreensEnabled(c.env) && typeof input.ownerName === "string" ? input.ownerName : undefined,
+      ownerEmail: input.ownerEmail,
+    },
     new Date().toISOString(),
     () => crypto.randomUUID(),
   );
   if (!result.ok) return c.json({ error: result.error }, result.error === "forbidden" ? 403 : 400);
-  return c.json({ tenant: { ...result.tenant, ownerEmail: result.owner.email }, owner: result.owner, initialPassword: result.initialPassword }, 201);
+  if (!isWebScreensEnabled(c.env))
+    return c.json({ tenant: { ...result.tenant, ownerEmail: result.owner.email }, owner: result.owner, initialPassword: result.initialPassword }, 201);
+  return c.json(
+    {
+      tenant: { ...result.tenant, ownerName: typeof input.ownerName === "string" ? input.ownerName : null, ownerEmail: result.owner.email },
+      owner: result.owner,
+      initialPassword: result.initialPassword,
+    },
+    201,
+  );
 };

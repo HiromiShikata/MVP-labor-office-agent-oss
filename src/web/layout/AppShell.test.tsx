@@ -31,6 +31,39 @@ describe("AppShell", () => {
     expect(screen.getByRole("complementary")).toBeTruthy();
   });
 
+  it("renders no menu item while /api/me is still loading", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>(() => undefined)),
+    );
+    render(<AppShell>content</AppShell>);
+    expect(screen.getByRole("status").textContent).toBe("読み込み中");
+    expect(screen.queryAllByRole("link")).toEqual([]);
+    expect(screen.queryByText("社労士事務所")).toBeNull();
+  });
+
+  it("shows only the portal menu to a client contact and never the office menu", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    let resolveMe: (response: Response) => void = () => undefined;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((resolve) => (resolveMe = resolve))),
+    );
+    render(<AppShell>content</AppShell>);
+    resolveMe(jsonResponse({ role: "client", kind: "client", clientId: "client-1" }));
+    await screen.findByRole("link", { name: "従業員" });
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/portal/consultations", "/portal/employees", "/portal/procedures"]);
+    expect(screen.queryByRole("link", { name: "顧問先" })).toBeNull();
+    expect(screen.queryByText("社労士事務所")).toBeNull();
+  });
+
   it("labels the evidence page 根拠 in the office navigation as approved", async () => {
     vi.stubGlobal(
       "matchMedia",
@@ -115,7 +148,7 @@ describe("AppShell", () => {
     expect(screen.queryByText("根拠")).toBeNull();
   });
 
-  it("keeps office navigation visible before and after principal resolution", async () => {
+  it("shows the office navigation only after principal resolution", async () => {
     vi.stubGlobal(
       "matchMedia",
       vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
@@ -127,9 +160,9 @@ describe("AppShell", () => {
     );
     window.history.pushState({}, "", "/admin/consultations");
     render(<AppShell>content</AppShell>);
-    expect(screen.getByRole("link", { name: "顧問先" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "助成金候補" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "根拠" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "顧問先" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "助成金候補" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "根拠" })).toBeNull();
     resolvePrincipal(jsonResponse({ role: "office", clientId: null }));
     await screen.findByText("社労士事務所");
     expect(screen.getByRole("link", { name: "顧問先" })).toBeTruthy();
@@ -145,6 +178,7 @@ describe("AppShell", () => {
     window.history.pushState({}, "", "/admin/consultations");
     render(<AppShell>content</AppShell>);
 
+    await screen.findByText("社労士事務所");
     expect(screen.getAllByText(/労務アシスト/)).toHaveLength(1);
     expect(screen.getAllByText("社労士事務所")).toHaveLength(1);
 

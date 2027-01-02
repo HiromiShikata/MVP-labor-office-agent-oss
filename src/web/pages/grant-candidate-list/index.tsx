@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { fetchJson } from "../../api/api-client";
+import { can, useSession } from "../../session/permissions";
 import { PageTitle, Pagination } from "../shared";
 import { GrantCandidateListView } from "./adapter/presentation/GrantCandidateListView";
 import { useGrantCandidateList } from "./adapter/repository/useGrantCandidateList";
 import type { GrantCourseRecord } from "./domain/types";
 export function GrantCandidateListPage() {
+  const session = useSession();
+  const canView = can(session, "subsidy-candidate-view-update");
+  const canGenerate = can(session, "subsidy-candidate-view-update");
   const clientId = new URLSearchParams(window.location.search).get("clientId");
   const [courses, setCourses] = useState<GrantCourseRecord[]>([]);
   const [courseTotal, setCourseTotal] = useState(0);
@@ -27,8 +31,9 @@ export function GrantCandidateListPage() {
         setLoading(false);
       });
   }, [query, offset]);
-  const result = useGrantCandidateList(clientId, refresh);
+  const result = useGrantCandidateList(canView ? clientId : null, refresh);
   const generate = async () => {
+    if (!canGenerate || clientId === null) return;
     await fetchJson("/api/grant-candidates/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ clientId }) });
     setRefresh((value) => value + 1);
   };
@@ -39,7 +44,7 @@ export function GrantCandidateListPage() {
         records={result.data ?? []}
         courses={courses}
         onGenerate={generate}
-        showGenerateButton={clientId !== null}
+        showGenerateButton={clientId !== null && canGenerate}
         query={query}
         activeTab={activeTab}
         onQueryChange={(value) => {

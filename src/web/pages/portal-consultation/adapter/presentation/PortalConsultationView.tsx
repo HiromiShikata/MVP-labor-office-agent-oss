@@ -3,6 +3,7 @@ import { Button } from "../../../../components/ui/button";
 import { Card } from "../../../../components/ui/card";
 import { Input } from "../../../../components/ui/input";
 import { Pagination, SearchBox, StateMessage } from "../../../shared";
+import { clientReviewNotice } from "../../domain/client-consultation-notice";
 import type { PortalConsultationRecord } from "../../domain/types";
 export function PortalConsultationView({
   records,
@@ -46,6 +47,7 @@ export function PortalConsultationView({
                         ? "社労士の確認待ち"
                         : "確認待ち")}
               </Badge>
+              {record.status === "needs_review" || record.status === "review_requested" ? <p className="mt-2">{clientReviewNotice(record.reasons)}</p> : null}
               {record.answer ? (
                 <>
                   <p className="mt-3 whitespace-pre-wrap">{record.answer.body}</p>

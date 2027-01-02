@@ -73,6 +73,7 @@ import {
 } from "./route-helpers";
 import { registerAgentRunRoutes } from "./routes/agent-run-routes";
 import { registerAiUsageRoutes } from "./routes/ai-usage-routes";
+import { registerClientOptionRoutes } from "./routes/client-option-routes";
 import { registerClientRoutes } from "./routes/client-routes";
 import { registerConsentRoutes } from "./routes/consent-routes";
 import { registerConsultationRoutes } from "./routes/consultation-routes";
@@ -81,6 +82,7 @@ import { registerEvidenceRoutes } from "./routes/evidence-routes";
 import { registerGrantRoutes } from "./routes/grant-routes";
 import { registerMeRoutes } from "./routes/me-routes";
 import { registerProcedureRoutes } from "./routes/procedure-routes";
+import { registerTenantOwnerRoutes } from "./routes/tenant-owner-routes";
 
 import { tenantCreateHandler, tenantListHandler } from "./tenant-handlers";
 import { tenantSettingsGetHandler, tenantSettingsUpdateHandler } from "./tenant-settings-handler";
@@ -89,6 +91,7 @@ import { userCreateHandler } from "./user-create-handler";
 import { userImportHandler } from "./user-import-handler";
 import { userOrganizationMembershipHandler, userOrganizationViewHandler } from "./user-organization-handlers";
 import { buildUserSessionClearCookie, buildUserSessionSetCookie, readUserSessionCookie } from "./user-session-cookie";
+import { isWebScreensEnabled } from "./web-screens-flag";
 
 const routePattern = (method: string, path: string) => {
   if (path === "/api/clients/import") return `${method} ${path}`;
@@ -207,6 +210,11 @@ app.use("/*", async (c, next) => {
       await next();
       return;
     }
+    if (!path.startsWith("/api/") && c.req.method === "GET" && c.env.WEB_SCREENS_ENABLED === "true") {
+      c.set("user", null);
+      c.set("clientCompanyScope", null);
+      return c.env.ASSETS.fetch(c.req.raw);
+    }
     const user = await userSessionResolve(
       { token: readUserSessionCookie(c.req.raw), timestamp: now() },
       {
@@ -241,7 +249,7 @@ app.use("/*", async (c, next) => {
   if (isClientCompanyRoute && requestedClientId && clientCompanyScope.clientId !== null && requestedClientId !== clientCompanyScope.clientId)
     return jsonError("forbidden", 403);
   const scope = routeScope(c.req.method, path);
-  const operation = routeRequirements(c.req.method, path);
+  const operation = routeRequirements(c.req.method, path, isWebScreensEnabled(c.env));
   const protectedMutation =
     ["POST", "PUT", "PATCH", "DELETE"].includes(c.req.method) &&
     (/^\/api\/clients(?:\/|$)/.test(path) ||
@@ -273,7 +281,7 @@ app.use("/*", async (c, next) => {
       (path === "/api/roles" || path.startsWith("/api/roles/") || path === "/api/users" || path.startsWith("/api/users/") || path === "/api/audit-events") &&
       user.tenantId === null
     )
-      return jsonError("tenant_required", 403);
+      return jsonError(isWebScreensEnabled(c.env) && path === "/api/users/assignable-clients" ? "forbidden" : "tenant_required", 403);
     const repository = new D1RoleRepository(c.env.DB);
     const granted =
       user.tenantId === null || user.role === "Owner" || user.role === "SuperAdmin" ? [] : await repository.listScopesForUser(user.tenantId, user.id);
@@ -527,6 +535,8 @@ app.get("/api/auth/sso/callback", async (c) => {
 app.get("/health", (c) => c.json({ status: "ok" }));
 app.get("/api/notice", (c) => c.json(notice));
 
+registerTenantOwnerRoutes(app);
+registerClientOptionRoutes(app);
 registerMeRoutes(app);
 registerClientRoutes(app);
 registerEmployeeRoutes(app);
@@ -719,7 +729,9 @@ app.get("/api/users", async (c) => {
   const hasTenantVisibility =
     user.role === "Owner" ||
     actorScopes.includes("user-and-role") ||
-    actorOperations.some((grant) => grant.operation === "user-manage" && grant.visibility === "tenant");
+    actorOperations.some(
+      (grant) => (grant.operation === "user-manage" || (isWebScreensEnabled(c.env) && grant.operation === "role-manage")) && grant.visibility === "tenant",
+    );
   const visibleUsers = hasTenantVisibility
     ? users
     : (await Promise.all(users.map(async (target) => ((await userVisibleToActor(c, user, target.id)) ? target : null)))).filter(

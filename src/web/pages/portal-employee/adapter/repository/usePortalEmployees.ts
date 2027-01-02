@@ -18,6 +18,7 @@ export function usePortalEmployees(offset: number, refresh: number) {
         })
     )
       .then((clientId) => {
+        if (active) setResult((current) => ({ ...current, clientId, loading: true, error: false }));
         return fetchJson<PortalEmployeeResponse>(`/api/employees?clientId=${encodeURIComponent(clientId)}&limit=50&offset=${offset}`).then((data) => ({
           data,
           clientId,

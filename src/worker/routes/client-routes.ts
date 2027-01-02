@@ -4,6 +4,7 @@ import type { ClientRecord } from "../../domain/usecase/adapter-interface/reposi
 import { clientGet } from "../../domain/usecase/client-get";
 import { clientList } from "../../domain/usecase/client-list";
 import {
+  clientListViewableClientIds,
   clientRepository,
   currentUser,
   id,
@@ -16,6 +17,7 @@ import {
   type WorkerApp,
   workRuleRepository,
 } from "../route-helpers";
+import { isWebScreensEnabled } from "../web-screens-flag";
 
 const mapClient = (item: ClientRecord) => item;
 
@@ -24,7 +26,7 @@ export const registerClientRoutes = (app: WorkerApp) => {
     if (isTenantAuthEnabled(c.env)) {
       const pagination = parsePagination(c.req.raw);
       if (!pagination) return jsonError("invalid_pagination", 400);
-      const clientIds = await sessionViewableClientIds(c);
+      const clientIds = isWebScreensEnabled(c.env) ? await clientListViewableClientIds(c) : await sessionViewableClientIds(c);
       const result = await clientList({ query: c.req.query("q") ?? "", ...pagination, clientIds }, { repository: clientRepository(c.env) });
       return c.json({ clients: result.clients.map(mapClient), total: result.total });
     }

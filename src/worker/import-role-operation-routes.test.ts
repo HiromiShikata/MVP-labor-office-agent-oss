@@ -37,12 +37,14 @@ const seed = async () => {
   insertUser.run("owner-a", "tenant-a", "owner@example.com", passwordHash, "Owner", now);
   insertUser.run("viewable-users", "tenant-a", "viewable-users@example.com", passwordHash, null, now);
   insertUser.run("tenant-users", "tenant-a", "tenant-users@example.com", passwordHash, null, now);
+  insertUser.run("tenant-clients", "tenant-a", "tenant-clients@example.com", passwordHash, null, now);
   insertUser.run("viewable-clients", "tenant-a", "viewable-clients@example.com", passwordHash, null, now);
   insertUser.run("viewable-orgs", "tenant-a", "viewable-orgs@example.com", passwordHash, null, now);
   insertUser.run("tenant-orgs", "tenant-a", "tenant-orgs@example.com", passwordHash, null, now);
   const insertRole = database.prepare("INSERT INTO roles(id,tenant_id,name,created_at) VALUES (?,?,?,?)");
   insertRole.run("viewable-users-role", "tenant-a", "Viewable users", now);
   insertRole.run("tenant-users-role", "tenant-a", "Tenant users", now);
+  insertRole.run("tenant-clients-role", "tenant-a", "Tenant clients", now);
   insertRole.run("viewable-clients-role", "tenant-a", "Viewable clients", now);
   insertRole.run("viewable-orgs-role", "tenant-a", "Viewable orgs", now);
   insertRole.run("tenant-orgs-role", "tenant-a", "Tenant orgs", now);
@@ -51,6 +53,7 @@ const seed = async () => {
   const insertOperation = database.prepare("INSERT INTO role_operations(role_id,operation,visibility) VALUES (?,?,?)");
   insertOperation.run("viewable-users-role", "user-manage", "viewable-organizations");
   insertOperation.run("tenant-users-role", "user-manage", "tenant");
+  insertOperation.run("tenant-clients-role", "client-and-employee-register", "tenant");
   insertOperation.run("viewable-clients-role", "client-and-employee-register", "viewable-organizations");
   insertOperation.run("viewable-orgs-role", "organization-manage", "viewable-organizations");
   insertOperation.run("tenant-orgs-role", "organization-manage", "tenant");
@@ -58,6 +61,7 @@ const seed = async () => {
   const insertUserRole = database.prepare("INSERT INTO user_roles(user_id,role_id) VALUES (?,?)");
   insertUserRole.run("viewable-users", "viewable-users-role");
   insertUserRole.run("tenant-users", "tenant-users-role");
+  insertUserRole.run("tenant-clients", "tenant-clients-role");
   insertUserRole.run("viewable-clients", "viewable-clients-role");
   insertUserRole.run("viewable-orgs", "viewable-orgs-role");
   insertUserRole.run("tenant-orgs", "tenant-orgs-role");
@@ -125,6 +129,17 @@ describe("role operation checks on the import APIs", { timeout: 120000 }, () => 
   });
 
   it("accepts a client import from a caller whose role holds client-and-employee-register without a legacy client scope", async () => {
+    const { db, database } = await seed();
+    const before = count(database, "SELECT COUNT(*) AS n FROM clients WHERE tenant_id=?", "tenant-a");
+    const response = await post(db, await login(db, "tenant-clients@example.com"), "/api/clients/import", {
+      csv: clientCsv("New Client,Osaka,Osaka,Technology,10-49"),
+      confirm: true,
+    });
+    expect(response.status).toBe(200);
+    expect(count(database, "SELECT COUNT(*) AS n FROM clients WHERE tenant_id=?", "tenant-a")).toBe(before + 1);
+  });
+
+  it("accepts a client import from a caller whose client-and-employee-register operation is viewable-organizations only", async () => {
     const { db, database } = await seed();
     const before = count(database, "SELECT COUNT(*) AS n FROM clients WHERE tenant_id=?", "tenant-a");
     const response = await post(db, await login(db, "viewable-clients@example.com"), "/api/clients/import", {

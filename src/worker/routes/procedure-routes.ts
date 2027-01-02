@@ -27,6 +27,7 @@ import {
   viewableClientIds,
   type WorkerApp,
 } from "../route-helpers";
+import { isWebScreensEnabled } from "../web-screens-flag";
 
 const mapProcedure = (item: ProcedureRecord | null) =>
   item && {
@@ -76,7 +77,10 @@ export const registerProcedureRoutes = (app: WorkerApp) => {
       timestamp: now,
       requesterRole: principal(c.req.raw, c.env)?.role === "client" ? "client" : "office",
     });
-    if (result.outcome === "invalid_procedure_case") return jsonError("invalid_procedure_case", 400);
+    if (result.outcome === "invalid_procedure_case") {
+      if (isWebScreensEnabled(c.env) && c.get("clientCompanyScope")?.kind === "client") return jsonError("not_found", 404);
+      return jsonError("invalid_procedure_case", 400);
+    }
     if (result.outcome === "consent_required") return jsonError("consent_required", 403);
     if (result.outcome === "collecting_info")
       return c.json({ procedureCaseId: result.procedureCaseId, status: "collecting_info", missingFields: result.missingFields, questions: result.questions });

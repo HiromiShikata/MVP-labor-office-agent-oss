@@ -59,7 +59,7 @@ export type ConsultationRepository = {
   list(clientId: string | null, status: string | null): Promise<ConsultationRecord[]>;
   find(id: string): Promise<ConsultationRecord | null>;
   findAnswer(id: string): Promise<ConsultationAnswerRecord | null>;
-  updateAnswerBody?: (id: string, body: string) => Promise<boolean>;
+  updateAnswerBody?: (id: string, body: string, markHumanEdit?: boolean) => Promise<boolean>;
   findAgentEvidenceIds(id: string): Promise<string[]>;
   findEvidenceByIds(ids: string[]): Promise<Array<Pick<EvidenceRecord, "id" | "title" | "locator" | "sourceUrl"> & { body?: string }>>;
   approve(id: string, timestamp: string, approvedBy: string): Promise<void>;

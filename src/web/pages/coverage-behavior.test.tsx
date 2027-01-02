@@ -290,7 +290,7 @@ describe("screen behavior contracts", () => {
         total: 1,
       }),
       "GET /api/me": response({ role: "client", clientId: "client-1" }),
-      "GET /api/consents?clientId=client-1": response({ noticeVersion: "v3" }),
+      "POST /api/consents": response({ clientId: "client-1", noticeVersion: "v3" }, 201),
       "POST /api/consultations": response({ status: "needs_review" }, 201),
       "POST /api/consultations/consultation-1/review-request?clientId=client-1": response({}, 200),
     });

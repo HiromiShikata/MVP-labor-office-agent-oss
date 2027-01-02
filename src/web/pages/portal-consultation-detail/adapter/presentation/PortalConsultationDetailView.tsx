@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { UNWRITTEN_ANSWER_BODY } from "../../../../../domain/consultation/unwritten-answer-body";
 import { Button } from "../../../../components/ui/button";
 import { Card } from "../../../../components/ui/card";
 import { Textarea } from "../../../../components/ui/textarea";
+import { clientReviewNotice } from "../../../portal-consultation/domain/client-consultation-notice";
 import { PortalDetailHeaderView } from "../../../portal-detail-header/adapter/presentation/PortalDetailHeaderView";
 import { PortalStatusBadgeView } from "../../../portal-status/adapter/presentation/PortalStatusBadgeView";
 import { portalConsultationStatus } from "../../../portal-status/portal-status-labels";
@@ -43,11 +45,14 @@ export function PortalConsultationDetailView({
         title={consultation.subject}
         badge={<PortalStatusBadgeView tone={status.tone} label={status.label} />}
       />
+      {(consultation.status === "needs_review" || consultation.status === "review_requested") && consultation.reasons?.length ? (
+        <p className="mb-6">{clientReviewNotice(consultation.reasons)}</p>
+      ) : null}
       <Card className={`mb-6 ${cardClassName}`}>
         <h2 className="mb-4 text-base font-semibold">質問</h2>
         <p className="whitespace-pre-wrap">{consultation.question}</p>
       </Card>
-      {answer ? (
+      {answer && answer.body !== UNWRITTEN_ANSWER_BODY ? (
         <Card className={`mb-6 ${cardClassName}`}>
           <h2 className="mb-4 text-base font-semibold">回答</h2>
           <div className="space-y-4">

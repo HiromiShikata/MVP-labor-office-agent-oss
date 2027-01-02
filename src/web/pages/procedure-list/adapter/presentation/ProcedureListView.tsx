@@ -41,6 +41,7 @@ export function ProcedureListView({
   selectedIds,
   onToggle,
   onApprove,
+  canApprove = true,
   kind,
   status,
   dueWithin,
@@ -55,6 +56,7 @@ export function ProcedureListView({
   selectedIds: string[];
   onToggle: (id: string) => void;
   onApprove: () => void;
+  canApprove?: boolean;
   kind: string;
   status: string;
   dueWithin: string;
@@ -90,9 +92,11 @@ export function ProcedureListView({
       </div>
       <div className="mb-6 flex items-center gap-4 rounded-lg bg-[var(--color-secondary)] p-4">
         <span className="font-semibold">{selectedIds.length} 件選択中</span>
-        <Button disabled={selectedIds.length === 0} onClick={onApprove}>
-          一括承認
-        </Button>
+        {canApprove ? (
+          <Button disabled={selectedIds.length === 0} onClick={onApprove}>
+            一括承認
+          </Button>
+        ) : null}
       </div>
       {!loaded ? null : (
         <>
@@ -119,7 +123,7 @@ export function ProcedureListView({
                   <TableRow data-testid="row" key={record.id}>
                     <TableCell className="h-[53px] md:h-[57px]">
                       <input
-                        aria-label={`${record.id}を選択`}
+                        aria-label={`${kindLabels[record.kind] ?? record.kind}を選択`}
                         checked={selectedIds.includes(record.id)}
                         className="selection-checkbox"
                         type="checkbox"
@@ -133,6 +137,12 @@ export function ProcedureListView({
                       </a>
                       <div className="md:hidden">
                         <ProcedureStatusBadge status={record.status} />
+                        <div className="mt-1 text-sm">{record.clientName ?? ""}</div>
+                        {record.employeeName ? (
+                          <div className="text-sm">
+                            <EmployeeName value={record.employeeName} />
+                          </div>
+                        ) : null}
                       </div>
                     </TableCell>
                     <TableCell className="hidden md:table-cell">

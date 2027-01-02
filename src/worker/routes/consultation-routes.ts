@@ -30,6 +30,7 @@ import {
   viewableClientIds,
   type WorkerApp,
 } from "../route-helpers";
+import { isWebScreensEnabled } from "../web-screens-flag";
 
 const generator = (env: Env) => new WorkersAiConsultationAnswerGenerator(env.AI);
 const articleProposer = (env: Env) => new WorkersAiArticleProposer(new WorkersAiBindingArticleGenerator(env.AI));
@@ -213,6 +214,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     const clientName = (await clientRepository(c.env).find(consultation.clientId))?.name;
     const approved = consultation.status === "replied" || (result.answer?.approvedBy !== null && result.answer?.approvedBy !== undefined);
     const isClientRequester = c.get("clientCompanyScope")?.kind === "client" || authenticatedPrincipal?.role === "client";
+    const answerHumanWritten = result.answer?.disposition === "human_edit";
     return c.json({
       consultation: {
         id: consultation.id,
@@ -225,6 +227,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
         createdAt: consultation.createdAt,
         updatedAt: consultation.updatedAt,
         disposition: consultation.disposition ?? result.answer?.disposition,
+        ...(isWebScreensEnabled(c.env) && isOffice(c) ? { answerHumanWritten } : {}),
         reasons: consultation.reasons ?? [],
         ...(c.get("clientCompanyScope")?.kind === "client"
           ? result.answer?.approvedBy
@@ -254,7 +257,10 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
       if (!consultation || !(await tenantPermitted(c, consultation.clientId))) return jsonError("forbidden", 403);
     }
     if (!(await repository.findAnswer(c.req.param("id")))) return jsonError("not_found", 404);
-    const result = await consultationAnswerEdit({ consultationId: c.req.param("id"), body: input.body, createdAt: now() }, { repository, createId: id });
+    const result = await consultationAnswerEdit(
+      { consultationId: c.req.param("id"), body: input.body, createdAt: now(), markHumanEdit: isWebScreensEnabled(c.env) },
+      { repository, createId: id },
+    );
     if (result.outcome === "invalid_body") return jsonError("invalid_body", 400);
     if (result.outcome === "not_found") return jsonError("not_found", 404);
     if (result.outcome === "already_replied") return jsonError("already_replied", 409);
@@ -269,12 +275,20 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     const consultation = await consultationRepository(c.env).find(c.req.param("id"));
     if (!consultation) return jsonError("not found", 404);
     if (consultation.clientId !== scope) return jsonError("forbidden", 403);
+    const repository = consultationRepository(c.env);
     const result = await consultationApprove(
-      { consultationId: c.req.param("id"), clientId: scope, timestamp: now(), approvedBy: c.get("user")?.id ?? "office" },
-      { repository: consultationRepository(c.env) },
+      {
+        consultationId: c.req.param("id"),
+        clientId: scope,
+        timestamp: now(),
+        approvedBy: c.get("user")?.id ?? "office",
+        requireWrittenAnswer: isWebScreensEnabled(c.env),
+      },
+      { repository },
     );
     if (result.outcome === "not_found") return jsonError("not found", 404);
     if (result.outcome === "forbidden") return jsonError("forbidden", 403);
+    if (result.outcome === "answer_not_written") return jsonError("answer_not_written", 409);
     return c.json({ consultationId: result.consultationId, status: "replied" });
   });
   app.post("/api/consultations/:id/review-request", async (c) => {

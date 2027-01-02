@@ -20,6 +20,7 @@ import { isTenantAuthEnabled } from "../domain/tenant/tenant-auth-flag";
 import { checkUserClientAccess } from "../domain/user/check-user-client-access";
 import type { ClientCompanyUserScope } from "../domain/user/client-company-user";
 import type { User } from "../domain/user/user";
+import { isWebScreensEnabled } from "./web-screens-flag";
 
 export type Env = {
   DB: D1Database;
@@ -32,6 +33,7 @@ export type Env = {
   CLIENT_CREDENTIALS?: string;
   ASSETS: Fetcher;
   TENANT_AUTH_ENABLED?: string;
+  WEB_SCREENS_ENABLED?: string;
   SSO_SECRET_KEY?: string;
   SES_REGION?: string;
   SES_ACCESS_KEY_ID?: string;
@@ -141,7 +143,7 @@ export const tenantPermitted = async (c: { req: { raw: Request }; env: Env; get(
   if (checkTenantClientAccess(user, clientTenantId) !== "allowed") return false;
   if (user.role === "SuperAdmin") return false;
   if (user.role === "Owner") return true;
-  const requirements = routeRequirements(c.req.raw.method, new URL(c.req.raw.url).pathname);
+  const requirements = routeRequirements(c.req.raw.method, new URL(c.req.raw.url).pathname, isWebScreensEnabled(c.env));
   if (user.tenantId && requirements) {
     const repository = new D1RoleRepository(c.env.DB);
     const allGrants = await repository.listOperationsForUser(user.tenantId, user.id);
@@ -177,8 +179,19 @@ const userViewableClientIds = async (c: { req: { raw: Request }; env: Env; get(n
   const user = currentUser(c);
   if (!user) return [];
   if (user.role === "SuperAdmin" || user.role === "Owner") return sessionViewableClientIds(c);
-  const requirements = routeRequirements(c.req.raw.method, new URL(c.req.raw.url).pathname);
-  if (user.tenantId && requirements) {
+  const requirements = routeRequirements(c.req.raw.method, new URL(c.req.raw.url).pathname, isWebScreensEnabled(c.env));
+  return requirements ? clientIdsGrantedBy(c, user, requirements) : sessionViewableClientIds(c);
+};
+
+export const clientListViewableClientIds = async (c: { env: Env; get(name: "user"): User | null }) => {
+  const user = currentUser(c);
+  if (!user) return [];
+  if (user.role === "SuperAdmin" || user.role === "Owner") return sessionViewableClientIds(c);
+  return clientIdsGrantedBy(c, user, [{ operation: "client-and-employee-register" }]);
+};
+
+const clientIdsGrantedBy = async (c: { env: Env; get(name: "user"): User | null }, user: User, requirements: readonly { operation: RoleOperation }[]) => {
+  if (user.tenantId) {
     const allGrants = await new D1RoleRepository(c.env.DB).listOperationsForUser(user.tenantId, user.id);
     const grants = requirements.flatMap((requirement) => operationGrantsFor(allGrants, requirement.operation));
     if (grants.some((grant) => grant.visibility === "tenant")) {
@@ -400,8 +413,19 @@ const ROLE_OPERATION_ROUTE_TABLE: readonly {
     matches: (path) => path.startsWith("/api/grant-candidates"),
   },
 ];
-export const routeRequirements = (method: string, path: string): readonly RoleOperationRouteRequirement[] | null =>
-  ROLE_OPERATION_ROUTE_TABLE.find((route) => route.methods.includes(method) && route.matches(path))?.requirements ?? null;
+const WEB_SCREENS_USER_LIST_ROUTE: (typeof ROLE_OPERATION_ROUTE_TABLE)[number] = {
+  requirements: [
+    { operation: "user-manage", visibility: "viewable-organizations" },
+    { operation: "role-manage", visibility: "viewable-organizations" },
+    { operation: "role-manage", visibility: "tenant" },
+  ],
+  methods: ["GET"],
+  matches: (path) => path === "/api/users",
+};
+export const routeRequirements = (method: string, path: string, webScreensEnabled: boolean): readonly RoleOperationRouteRequirement[] | null =>
+  (webScreensEnabled ? [WEB_SCREENS_USER_LIST_ROUTE, ...ROLE_OPERATION_ROUTE_TABLE] : ROLE_OPERATION_ROUTE_TABLE).find(
+    (route) => route.methods.includes(method) && route.matches(path),
+  )?.requirements ?? null;
 export const sessionViewableClientIds = async (c: { env: Env; get(name: "user"): User | null }) => {
   const user = currentUser(c);
   if (!user) return [];

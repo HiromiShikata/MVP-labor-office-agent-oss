@@ -45,6 +45,30 @@ describe("App client route protection", () => {
     expect(screen.queryByText("利用者情報を読み込めません")).toBeNull();
   });
 
+  it("shows the login form to an anonymous visitor at /login", async () => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/login", search: "", replace: vi.fn() } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 })),
+    );
+    render(<App />);
+    expect(await screen.findByLabelText("メールアドレス")).toBeTruthy();
+    expect(screen.queryByText("利用者情報を読み込めません")).toBeNull();
+  });
+
+  it("moves an anonymous visitor at / to /login", async () => {
+    vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
+    const replace = vi.fn();
+    Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/", search: "", replace } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify({ error: "unauthorized" }), { status: 401 })),
+    );
+    render(<App />);
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
+  });
+
   it("shows the client portal shell for a client-company principal with no role", async () => {
     vi.stubEnv("VITE_WEB_SCREENS_ENABLED", "true");
     Object.defineProperty(window, "location", { configurable: true, value: { pathname: "/portal/procedures", search: "", replace: vi.fn() } });
