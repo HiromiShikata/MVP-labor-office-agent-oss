@@ -8,6 +8,9 @@ import { ConsultationDetailPage } from "./pages/consultation-detail";
 import { ConsultationListPage } from "./pages/consultation-list";
 import { EvidenceListPage } from "./pages/evidence-list";
 import { GrantCandidateListPage } from "./pages/grant-candidate-list";
+import { LegalDocumentPage } from "./pages/legal-document";
+import { LegalDocumentLinks } from "./pages/legal-document/adapter/presentation/LegalDocumentLinks";
+import { legalDocumentKindOfPath } from "./pages/legal-document/domain/legal-document";
 import { PortalConsultationPage } from "./pages/portal-consultation";
 import { PortalConsultationDetailPage } from "./pages/portal-consultation-detail";
 import { PortalEmployeePage } from "./pages/portal-employee";
@@ -23,7 +26,7 @@ export function App() {
   const [principal, setPrincipal] = useState<AuthenticatedPrincipal | null>(null);
   const [principalLoadFailed, setPrincipalLoadFailed] = useState(false);
   useEffect(() => {
-    if (!webScreensEnabled) return;
+    if (!webScreensEnabled || legalDocumentKindOfPath(window.location.pathname) !== null) return;
     fetch("/api/me")
       .then((response) => {
         if (!response.ok) throw new Error("Unable to load principal");
@@ -44,8 +47,16 @@ export function App() {
       });
   }, [webScreensEnabled]);
   if (!webScreensEnabled) return <h1>公開前です</h1>;
+  const legalTermsKind = legalDocumentKindOfPath(window.location.pathname);
+  if (legalTermsKind !== null) return <LegalDocumentPage termsKind={legalTermsKind} />;
   if (!ready) return null;
-  if (principalLoadFailed) return <h1>利用者情報を読み込めません</h1>;
+  if (principalLoadFailed)
+    return (
+      <>
+        <h1>利用者情報を読み込めません</h1>
+        <LegalDocumentLinks />
+      </>
+    );
   if (principal?.role === "SuperAdmin") {
     return (
       <AppShell navigation="none">

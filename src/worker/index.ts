@@ -50,6 +50,7 @@ import { isClientCompanyUserRouteAllowed } from "../domain/user/client-company-u
 import type { User } from "../domain/user/user";
 import { clientImportHandler } from "./client-import-handler";
 import { credentialAttemptRejection, type RateLimitBinding } from "./credential-attempt-limit";
+import { isLoggedOutShellRequest } from "./logged-out-shell";
 import { operatorErrorRouteKind } from "./operator-error-route-kind";
 import { organizationCreateHandler, organizationFindHandler, organizationListHandler, organizationUpdateHandler } from "./organization-handlers";
 import { organizationImportHandler } from "./organization-import-handler";
@@ -215,7 +216,13 @@ app.use("/*", async (c, next) => {
         sessionTokenCodec: userSessionTokenCodec(),
       },
     );
-    if (!user) return jsonError("unauthorized", 401);
+    if (!user) {
+      if (!isLoggedOutShellRequest(c.req.method, path)) return jsonError("unauthorized", 401);
+      c.set("user", null);
+      c.set("clientCompanyScope", null);
+      await next();
+      return;
+    }
     c.set("user", user);
     c.set("clientCompanyScope", await clientCompanyScopeOf(c.env, user));
     await next();
