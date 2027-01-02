@@ -37,7 +37,9 @@ describe("listProcedureInformation", () => {
     { name: "a supported prefecture", prefecture: "東京都", expectedItem: undefined },
   ])("lists $name as expected", ({ prefecture, expectedItem }) => {
     const items = listProcedureInformation(acquisition, { prefecture });
-    expect(items.find((item) => item.fieldKey === "prefecture")).toMatchObject(expectedItem);
+    if (expectedItem) {
+      expect(items.find((item) => item.fieldKey === "prefecture")).toMatchObject(expectedItem);
+    }
     expect(items.some((item) => item.fieldKey === "prefecture")).toBe(expectedItem !== undefined);
   });
 
