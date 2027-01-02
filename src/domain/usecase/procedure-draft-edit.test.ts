@@ -127,6 +127,7 @@ describe("procedureDraftEdit", () => {
           ageYears: 35,
         }),
         deadlineOn: (result as { deadlineOn: string }).deadlineOn,
+        leftOnUpdate: null,
         employee: {
           displayName: "テスト 太郎",
           hiredOn: "2026-12-01",

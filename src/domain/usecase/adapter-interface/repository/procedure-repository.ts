@@ -37,6 +37,7 @@ export type DraftEdit = {
   employeeId: string | null;
   payload: string;
   deadlineOn: string;
+  leftOnUpdate: string | null;
   employee: DraftEmployeeFields;
   editedBy: string;
   editedAt: string;

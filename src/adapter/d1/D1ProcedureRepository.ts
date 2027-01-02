@@ -238,7 +238,7 @@ export class D1ProcedureRepository implements ProcedureRepository {
         .bind(edit.deadlineOn, edit.procedureCaseId, edit.procedureCaseId, edit.editedBy, edit.editedAt),
       this.db
         .prepare(
-          `UPDATE employees SET display_name=?,hired_on=?,employment_type=?,monthly_pay_yen=?,social_insurance=?,employment_insurance=? WHERE id=? AND EXISTS(${gateMarker})`,
+          `UPDATE employees SET display_name=?,hired_on=?,employment_type=?,monthly_pay_yen=?,social_insurance=?,employment_insurance=?,left_on=COALESCE(?,left_on) WHERE id=? AND EXISTS(${gateMarker})`,
         )
         .bind(
           edit.employee.displayName,
@@ -247,6 +247,7 @@ export class D1ProcedureRepository implements ProcedureRepository {
           edit.employee.monthlyPayYen,
           edit.employee.socialInsurance,
           edit.employee.employmentInsurance,
+          edit.leftOnUpdate,
           edit.employeeId,
           edit.procedureCaseId,
           edit.editedBy,

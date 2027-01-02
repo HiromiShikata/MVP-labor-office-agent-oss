@@ -64,6 +64,16 @@ describe("procedureDraftEdit for a resignation (social_insurance_loss)", () => {
     expect(JSON.parse(edit.payload)).toEqual({ displayName: "山田太郎", applicableInsurance: "健康保険・厚生年金保険", leaveDate, lossDate });
   });
 
+  it("saves the resignation date to the employee record in the same edit as the draft and deadline", async () => {
+    const repo = repository();
+    await procedureDraftEdit(editInput({ displayName: "山田太郎", applicableInsurance: "健康保険", leaveDate: "2026-12-31" }), {
+      repository: repo as unknown as ProcedureRepository,
+    });
+    const edit = vi.mocked(repo.editDraft).mock.calls[0][0];
+    expect(edit.leftOnUpdate).toBe("2026-12-31");
+    expect(edit.deadlineOn).toBe("2027-01-06");
+  });
+
   it("does not recalculate the deadline from the hire date or overwrite the stored hire date", async () => {
     const repo = repository();
     await procedureDraftEdit(editInput({ displayName: "山田太郎", applicableInsurance: "健康保険", leaveDate: "2026-09-30" }), {

@@ -77,6 +77,7 @@ export async function procedureDraftEdit(input: ProcedureDraftEditInput, ports: 
     employeeId: procedure.employeeId,
     payload: JSON.stringify(fields),
     deadlineOn,
+    leftOnUpdate: null,
     employee: {
       displayName: fields.displayName as string,
       hiredOn,
@@ -123,6 +124,7 @@ async function procedureLossDraftEdit(
     employeeId: procedure.employeeId,
     payload: JSON.stringify({ displayName, applicableInsurance, leaveDate, lossDate }),
     deadlineOn,
+    leftOnUpdate: leaveDate,
     employee: {
       displayName,
       hiredOn: employee.hiredOn,
