@@ -236,7 +236,7 @@ export const seed = async () => {
       "answer",
       now,
     );
-  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v3", "target-view", now);
+  database.prepare("INSERT INTO consents(client_id,notice_version,consented_by,consented_at) VALUES (?,?,?,?)").run("client-a", "v4", "target-view", now);
   database
     .prepare("INSERT INTO procedure_cases(id,client_id,employee_id,kind,status,event_date,created_at) VALUES (?,?,?,?,?,?,?),(?,?,?,?,?,?,?)")
     .run(
@@ -625,12 +625,12 @@ export const matrixRows: MatrixRow[] = [
     route: "POST /api/consents",
     method: "POST",
     path: "/api/consents",
-    body: { clientId: "client-a", noticeVersion: "v3", consentedBy: "target-view" },
+    body: { clientId: "client-a", noticeVersion: "v4", consentedBy: "target-view" },
     success: 201,
     allow: matrixB("client-and-employee-register"),
     owner: true,
     superAdmin: false,
-    outOfRange: { path: "/api/consents", body: { clientId: "client-hidden", noticeVersion: "v3", consentedBy: "target-hidden" } },
+    outOfRange: { path: "/api/consents", body: { clientId: "client-hidden", noticeVersion: "v4", consentedBy: "target-hidden" } },
   },
   {
     route: "GET /api/consents",

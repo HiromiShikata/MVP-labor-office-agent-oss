@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { fetchJson } from "../../api/api-client";
+import type { PortalConsentNotice } from "../portal-consent/adapter/repository/usePortalConsent";
 import { PageTitle, StateMessage } from "../shared";
 import { PortalConsultationForm, PortalConsultationView } from "./adapter/presentation/PortalConsultationView";
 import { usePortalConsultations } from "./adapter/repository/usePortalConsultations";
@@ -8,14 +9,14 @@ export function PortalConsultationPage() {
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<{ purpose: string; retention: string; scope: string; noticeVersion: string } | null>(null);
+  const [notice, setNotice] = useState<PortalConsentNotice | null>(null);
   const [noticeError, setNoticeError] = useState(false);
   useEffect(() => {
     globalThis
       .fetch("/api/notice")
       .then(async (response) => {
         if (!response.ok) throw new Error(`Request failed: ${response.status}`);
-        return (await response.json()) as { purpose: string; retention: string; scope: string; noticeVersion: string };
+        return (await response.json()) as PortalConsentNotice;
       })
       .then(setNotice)
       .catch(() => setNoticeError(true));

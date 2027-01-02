@@ -24,17 +24,18 @@ const fakeRepository = (overrides: Record<string, unknown> = {}) =>
 
 const ports = (repository: Record<string, ReturnType<typeof vi.fn>>) => ({
   repository: repository as never,
-  consent: consentedAt("v3"),
+  consent: consentedAt("v4"),
   createId: vi.fn().mockReturnValue("id"),
   timestamp: vi.fn().mockReturnValue("now"),
-  noticeVersion: "v3",
+  noticeVersion: "v4",
 });
 
 describe("procedureCreateFromEmployeeEvent", () => {
   it.each([
     { noticeVersion: "v1", expected: "consent_required" },
     { noticeVersion: "v2", expected: "consent_required" },
-    { noticeVersion: "v3", expected: "collecting_info" },
+    { noticeVersion: "v3", expected: "consent_required" },
+    { noticeVersion: "v4", expected: "collecting_info" },
   ])("handles consent version $noticeVersion", async ({ noticeVersion, expected }) => {
     const result = await procedureCreateFromEmployeeEvent(
       { clientId: "client-1", kind: "join", employee: {} },
@@ -43,7 +44,7 @@ describe("procedureCreateFromEmployeeEvent", () => {
         consent: { findLatest: vi.fn().mockResolvedValue({ clientId: "client-1", noticeVersion, consentedBy: "client-1", consentedAt: "now" }), save: vi.fn() },
         createId: vi.fn().mockReturnValue("id"),
         timestamp: vi.fn().mockReturnValue("now"),
-        noticeVersion: "v3",
+        noticeVersion: "v4",
       },
     );
     expect(result.outcome).toBe(expected);
