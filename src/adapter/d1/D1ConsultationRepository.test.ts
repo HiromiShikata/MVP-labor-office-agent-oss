@@ -160,6 +160,31 @@ describe("D1ConsultationRepository answer editing", () => {
   });
 });
 
+describe("D1ConsultationRepository answer body condition", () => {
+  it("leaves the body of a replied consultation unchanged and reports that nothing was updated", async () => {
+    const { database, d1 } = createMigratedD1();
+    database
+      .prepare("INSERT INTO clients(id,name,prefecture,municipality,industry,employee_band,created_at) VALUES (?,?,?,?,?,?,?)")
+      .run("client-1", "顧問先", "千葉県", "千葉市", "製造", "10", "2026-12-20");
+    database
+      .prepare("INSERT INTO consultations(id,client_id,subject,status,created_at,updated_at) VALUES (?,?,?,?,?,?)")
+      .run("consultation-1", "client-1", "相談", "replied", "2026-12-20", "2026-12-21");
+    database
+      .prepare("INSERT INTO answers(id,consultation_id,body,confidence,disposition,approved_by,created_at) VALUES (?,?,?,?,?,?,?)")
+      .run("answer-1", "consultation-1", "approved body", 0.8, "needs_review", "office", "2026-12-20");
+    const repository = new D1ConsultationRepository(d1);
+
+    const updated = await (repository as unknown as { updateAnswerBody(id: string, body: string): Promise<boolean> }).updateAnswerBody(
+      "consultation-1",
+      "overwritten",
+    );
+
+    expect(updated).toBe(false);
+    await expect(repository.findAnswer("consultation-1")).resolves.toMatchObject({ body: "approved body" });
+    database.close();
+  });
+});
+
 describe("D1ConsultationRepository Neuron reservations", () => {
   it("reserves a call only when the day's total stays within the limit, and reports the outcome", async () => {
     const { database, d1 } = createMigratedD1();

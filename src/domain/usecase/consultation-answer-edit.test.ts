@@ -25,7 +25,7 @@ describe("consultationAnswerEdit", () => {
   it("updates the answer and records a human edit run", async () => {
     const createAgentRun = vi.fn();
     const result = await consultationAnswerEdit({ consultationId: "consultation-1", body: "edited answer", createdAt: "2026-12-22T00:00:00Z" }, {
-      repository: { find: vi.fn().mockResolvedValue(consultation), updateAnswerBody: vi.fn(), createAgentRun },
+      repository: { find: vi.fn().mockResolvedValue(consultation), updateAnswerBody: vi.fn().mockResolvedValue(true), createAgentRun },
       createId: () => "run-human-edit",
     } as never);
     expect(result).toEqual({ outcome: "updated", consultationId: "consultation-1", body: "edited answer" });
@@ -39,6 +39,18 @@ describe("consultationAnswerEdit", () => {
       task: "human_edit",
       createdAt: "2026-12-22T00:00:00Z",
     });
+  });
+
+  it("does not overwrite an answer that was approved after the status was read", async () => {
+    const createAgentRun = vi.fn();
+    const updateAnswerBody = vi.fn().mockResolvedValue(false);
+    const result = await consultationAnswerEdit({ consultationId: "consultation-1", body: "edited answer", createdAt: "2026-12-22T00:00:00Z" }, {
+      repository: { find: vi.fn().mockResolvedValue(consultation), updateAnswerBody, createAgentRun },
+      createId: () => "run-human-edit",
+    } as never);
+    expect(updateAnswerBody).toHaveBeenCalledWith("consultation-1", "edited answer");
+    expect(result).toEqual({ outcome: "already_replied" });
+    expect(createAgentRun).not.toHaveBeenCalled();
   });
 
   it.each([
