@@ -45,7 +45,6 @@ describe("user management actions", () => {
     ["tenant user-manage", [grant("user-manage")], true, true, true],
     ["viewable user-manage", [viewable("user-manage")], false, false, true],
     ["role-manage", [grant("role-manage")], false, false, true],
-    ["organization-manage", [grant("organization-manage")], false, false, false],
   ])("shows issue, upload and access actions for %s", async (_name, operations, issue, upload, access) => {
     serve("/manage/users", userRoutes);
     renderAs(operations, <ManageUsersPage />);
@@ -55,11 +54,18 @@ describe("user management actions", () => {
     expect(screen.queryByRole("button", { name: "Staff の権限を変更" }) !== null).toBe(access);
   });
 
+  it("loads no user list for organization-manage, whose API refuses GET /api/users", () => {
+    const fetchMock = serve("/manage/users", userRoutes);
+    renderAs([grant("organization-manage")], <ManageUsersPage />);
+    expect(screen.queryByText("staff@example.com")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("/api/users"))).toBe(false);
+  });
+
   it.each([
-    ["tenant user-manage", [grant("user-manage"), viewable("consultation-view")], true, true],
+    ["tenant user-manage", [grant("user-manage"), viewable("consultation-view")], false, true],
     ["viewable user-manage", [viewable("user-manage")], false, true],
     ["role-manage", [grant("role-manage"), viewable("consultation-view")], true, false],
-  ])("offers roles and assigned clients in the access dialog for %s", async (_name, operations, roles, clients) => {
+  ])("offers only the permitted roles and assigned clients in the access dialog for %s", async (_name, operations, roles, clients) => {
     const fetchMock = serve("/manage/users", {
       ...userRoutes,
       "PUT /api/users/u1/roles": { body: { roleIds: ["r1"] } },

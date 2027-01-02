@@ -20,6 +20,7 @@ describe("visibleNavigationItems", () => {
     { name: "consultation viewer", principal: member("consultation-view"), practice: ["consultations", "evidence"], management: [] },
     { name: "user manager", principal: member("user-manage"), practice: [], management: ["users", "organization-access"] },
     { name: "role manager", principal: member("role-manage"), practice: [], management: ["users", "roles"] },
+    { name: "organization manager", principal: member("organization-manage"), practice: [], management: ["organizations"] },
     { name: "uploader", principal: member("data-upload"), practice: [], management: [] },
     { name: "AI usage viewer", principal: member("ai-usage-record-view"), practice: [], management: ["agent-runs"] },
     { name: "member without operations", principal: member(), practice: [], management: [] },

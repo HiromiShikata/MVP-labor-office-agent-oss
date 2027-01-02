@@ -28,10 +28,10 @@ export const practiceNavigationItems: readonly NavigationItem[] = [
 ];
 
 export const managementNavigationItems: readonly NavigationItem[] = [
-  { key: "users", label: "ユーザー", path: "/manage/users", operations: ["user-manage", "role-manage", "organization-manage"] },
+  { key: "users", label: "ユーザー", path: "/manage/users", operations: ["user-manage", "role-manage"] },
   { key: "organizations", label: "組織", path: "/manage/organizations", operations: ["organization-manage"] },
   { key: "roles", label: "ロールと権限", path: "/manage/roles", operations: ["role-manage"] },
-  { key: "organization-access", label: "閲覧できる組織", path: "/manage/organization-access", operations: ["organization-manage", "user-manage"] },
+  { key: "organization-access", label: "閲覧できる組織", path: "/manage/organization-access", operations: ["user-manage"] },
   { key: "agent-runs", label: "AI 利用記録", path: "/manage/agent-runs", operations: ["ai-usage-record-view"] },
   { key: "settings", label: "設定", path: "/manage/settings", operations: OWNER_ONLY },
   { key: "tenants", label: "テナント", path: "/manage/tenants", operations: SUPER_ADMIN_ONLY },

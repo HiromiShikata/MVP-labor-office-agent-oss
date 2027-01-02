@@ -25,12 +25,12 @@ const uploadDialogName = "upload";
 
 export function ManageUsersPage() {
   const session = useSession();
-  const canList = can(session, "user-manage") || can(session, "role-manage") || can(session, "organization-manage");
+  const canList = can(session, "user-manage") || can(session, "role-manage");
   const canIssue = can(session, "user-manage", "tenant");
   const canUpload = can(session, "user-manage", "tenant");
-  const canAssignRoles = can(session, "role-manage") || can(session, "user-manage", "tenant");
+  const canAssignRoles = can(session, "role-manage");
   const canAssignClients = can(session, "user-manage");
-  const canReadRoles = can(session, "role-manage") || can(session, "user-manage", "tenant");
+  const canReadRoles = can(session, "role-manage");
   const canReadOrganizations = can(session, "user-manage") || can(session, "organization-manage");
   const { users, roles, organizations, clients, loading, failed, reload } = useUserManagement({
     users: canList,
