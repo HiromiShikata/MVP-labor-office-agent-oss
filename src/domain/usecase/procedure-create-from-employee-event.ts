@@ -148,7 +148,7 @@ export async function procedureCreateFromEmployeeEvent(
   const hiredOnDeadlineOn = hiredOn !== null && isCalendarDate(hiredOn) ? calculateSocialInsuranceAcquisitionDeadline(hiredOn) : null;
   const questionFields = [
     ...missingFields.filter((fieldKey) => fieldKey !== "ageYears" && fieldKey !== "prefecture"),
-    ...(procedureEmployee.ageYears === undefined ? ["birthDate"] : []),
+    ...(typeof employee.birthDate !== "string" ? ["birthDate"] : []),
   ];
   if (questionFields.length) {
     if (existing) {
