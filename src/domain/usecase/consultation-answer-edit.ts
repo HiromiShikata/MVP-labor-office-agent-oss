@@ -12,7 +12,10 @@ export async function consultationAnswerEdit(
   if (!consultation) return { outcome: "not_found" };
   if (consultation.status === "replied") return { outcome: "already_replied" };
   if (!ports.repository.updateAnswerBody) return { outcome: "not_found" };
-  const updated = await ports.repository.updateAnswerBody(input.consultationId, input.body, input.markHumanEdit);
+  const updated =
+    input.markHumanEdit === undefined
+      ? await ports.repository.updateAnswerBody(input.consultationId, input.body)
+      : await ports.repository.updateAnswerBody(input.consultationId, input.body, input.markHumanEdit);
   if (!updated) return { outcome: "already_replied" };
   await ports.repository.createAgentRun({
     id: ports.createId?.() ?? crypto.randomUUID(),
