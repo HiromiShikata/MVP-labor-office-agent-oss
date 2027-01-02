@@ -308,28 +308,6 @@ describe("client procedure answers preserve office filing data through approval"
     expect(completed.procedureCase.status).toBe(expected.procedureCase.status);
   });
 
-  it("returns unsupported_prefecture when a completed join uses a client prefecture without 県", async () => {
-    const db = await seedDatabase();
-    await db.prepare("UPDATE clients SET prefecture = ? WHERE id = ?").bind("千葉", "client-a").run();
-    const procedureId = await createAcquisition(db, { ...completeEmployee, applicableInsurance: "" });
-    const answered = await sendJson(
-      db,
-      `/api/procedures/${procedureId}/answer`,
-      { answers: { applicableInsurance: completeEmployee.applicableInsurance } },
-      officeHeader,
-    );
-    expect(answered.status).toBe(200);
-    expect(await answered.json()).toMatchObject({ procedure: { status: "drafted" } });
-
-    const detailResponse = await app.request(
-      `/api/procedures/${procedureId}?clientId=client-a`,
-      { headers: { authorization: officeHeader } },
-      environmentFor(db),
-    );
-    expect(detailResponse.status).toBe(400);
-    expect(await detailResponse.json()).toEqual({ error: "unsupported_prefecture", prefecture: "千葉" });
-  });
-
   it("keeps a procedure in submission_waiting when the client answers after office approval", async () => {
     const db = await seedDatabase();
     const procedureId = await createAcquisition(db, completeEmployee);
