@@ -1,3 +1,4 @@
+import { prefectureHealthRateTenThousandths } from "../premium/prefecture-health-rate";
 import { calculateSocialInsuranceAcquisitionDeadline } from "../procedure/acquisition-deadline";
 import { ageAtDate } from "../procedure/age-at-date";
 import { isCalendarDate } from "../procedure/is-calendar-date";
@@ -6,7 +7,7 @@ import type { ProcedureRepository } from "./adapter-interface/repository/procedu
 import { procedureValuesFind } from "./procedure-information-find";
 
 export type ProcedureAnswerResult =
-  { outcome: "answered"; procedure: Awaited<ReturnType<ProcedureRepository["find"]>> } | { outcome: "not_found" } | { outcome: "invalid_answers" };
+  { outcome: "answered"; procedure: NonNullable<Awaited<ReturnType<ProcedureRepository["find"]>>> } | { outcome: "not_found" } | { outcome: "invalid_answers" };
 
 export async function procedureAnswer(
   input: { procedureId: string; answers: Record<string, string> },
@@ -30,7 +31,8 @@ export async function procedureAnswer(
   const complete =
     items.length > 0 &&
     items.every((item) => item.value !== null) &&
-    (procedure.kind !== "social_insurance_acquisition" || typeof values.ageYears === "number");
+    (procedure.kind !== "social_insurance_acquisition" ||
+      (typeof values.ageYears === "number" && typeof values.prefecture === "string" && Object.hasOwn(prefectureHealthRateTenThousandths, values.prefecture)));
   if (!draft) {
     await ports.repository.createDraft({
       id: ports.createId(),

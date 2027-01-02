@@ -1,3 +1,4 @@
+import { prefectureHealthRateTenThousandths } from "../premium/prefecture-health-rate";
 import { isCalendarDate } from "./is-calendar-date";
 
 export type ProcedureInformationFormat = "text" | "date" | "yen" | "masked";
@@ -9,7 +10,7 @@ export type ProcedureInformationDefinition = {
   options: readonly string[];
 };
 
-export type ProcedureInformationItem = ProcedureInformationDefinition & { value: string | null };
+export type ProcedureInformationItem = Pick<ProcedureInformationDefinition, "fieldKey"> & { value: string | null };
 
 const acquisitionDefinitions: readonly ProcedureInformationDefinition[] = [
   { fieldKey: "displayName", label: "氏名", format: "text", options: [] },
@@ -39,11 +40,16 @@ const toStoredText = (value: unknown): string | null => {
 
 const maskIdentifier = (value: string) => `••••${value.slice(-4)}`;
 
-export const listProcedureInformation = (kind: string, values: Readonly<Record<string, unknown>>): ProcedureInformationItem[] =>
-  procedureInformationDefinitions(kind).map((definition) => {
+export const listProcedureInformation = (kind: string, values: Readonly<Record<string, unknown>>): ProcedureInformationItem[] => {
+  const items: ProcedureInformationItem[] = procedureInformationDefinitions(kind).map((definition) => {
     const stored = toStoredText(values[definition.fieldKey]);
     return { ...definition, value: stored !== null && definition.format === "masked" ? maskIdentifier(stored) : stored };
   });
+  if (kind === acquisitionKind && typeof values.prefecture === "string" && !Object.hasOwn(prefectureHealthRateTenThousandths, values.prefecture)) {
+    items.push({ fieldKey: "prefecture", value: null });
+  }
+  return items;
+};
 
 export const isProcedureInformationAnswer = (fieldKey: string, answer: unknown): boolean => {
   const definition = acquisitionDefinitions.find((candidate) => candidate.fieldKey === fieldKey);
