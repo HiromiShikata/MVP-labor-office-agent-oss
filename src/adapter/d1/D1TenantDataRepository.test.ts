@@ -22,6 +22,10 @@ const expectedTables = [
   "role_scopes",
   "user_roles",
   "user_clients",
+  "organizations",
+  "organization_memberships",
+  "organization_view_grants",
+  "tenant_settings",
   "audit_events",
   "tenant_sso_connections",
   "terms_consents",
@@ -58,6 +62,16 @@ const tenantRowCountQueries: Record<string, { sql: string; values: (tenantId: st
     sql: "SELECT COUNT(*) AS count FROM user_clients JOIN users ON users.id=user_clients.user_id WHERE users.tenant_id=?",
     values: (tenantId) => [tenantId],
   },
+  organizations: { sql: "SELECT COUNT(*) AS count FROM organizations WHERE tenant_id=?", values: (tenantId) => [tenantId] },
+  organization_memberships: {
+    sql: "SELECT COUNT(*) AS count FROM organization_memberships JOIN users ON users.id=organization_memberships.user_id WHERE users.tenant_id=?",
+    values: (tenantId) => [tenantId],
+  },
+  organization_view_grants: {
+    sql: "SELECT COUNT(*) AS count FROM organization_view_grants JOIN users ON users.id=organization_view_grants.user_id WHERE users.tenant_id=?",
+    values: (tenantId) => [tenantId],
+  },
+  tenant_settings: { sql: "SELECT COUNT(*) AS count FROM tenant_settings WHERE tenant_id=?", values: (tenantId) => [tenantId] },
   audit_events: { sql: "SELECT COUNT(*) AS count FROM audit_events WHERE tenant_id=?", values: (tenantId) => [tenantId] },
   tenant_sso_connections: {
     sql: "SELECT COUNT(*) AS count FROM tenant_sso_connections WHERE tenant_id=?",
@@ -183,6 +197,10 @@ const migrated = () => {
     INSERT INTO user_roles(user_id,role_id) VALUES ('user-a','role-a'),('user-b','role-b');
     INSERT INTO clients(id,name,prefecture,municipality,industry,employee_band,created_at,tenant_id) VALUES ('client-a','Client A','p','m','i','e','2026-01-01T00:00:00.000Z','tenant-a'),('client-b','Client B','p','m','i','e','2026-01-01T00:00:00.000Z','tenant-b');
     INSERT INTO user_clients(user_id,client_id) VALUES ('user-a','client-a'),('user-b','client-b');
+    INSERT INTO organizations(id,tenant_id,kind,name,client_id,created_at,updated_at) VALUES ('org-dept-a','tenant-a','department','Dept A',NULL,'2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'),('org-client-a','tenant-a','client',NULL,'client-a','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'),('org-dept-b','tenant-b','department','Dept B',NULL,'2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'),('org-client-b','tenant-b','client',NULL,'client-b','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z');
+    INSERT INTO organization_memberships(user_id,organization_id) VALUES ('user-a','org-client-a'),('user-b','org-client-b');
+    INSERT INTO organization_view_grants(user_id,organization_id) VALUES ('user-a','org-dept-a'),('user-b','org-dept-b');
+    INSERT INTO tenant_settings(tenant_id,notification_email,consultation_auto_answer) VALUES ('tenant-a','a@example.test','unset'),('tenant-b',NULL,'unset');
     INSERT INTO employees(id,client_id,display_name) VALUES ('employee-a','client-a','Employee A'),('employee-b','client-b','Employee B');
     INSERT INTO employee_events(id,client_id,employee_id,kind,payload_json,created_at) VALUES ('employee-event-a','client-a','employee-a','hired','{}','2026-01-01T00:00:00.000Z'),('employee-event-b','client-b','employee-b','hired','{}','2026-01-01T00:00:00.000Z');
     INSERT INTO consultations(id,client_id,subject,status,created_at,updated_at) VALUES ('consultation-a','client-a','A','open','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z'),('consultation-b','client-b','B','open','2026-01-01T00:00:00.000Z','2026-01-01T00:00:00.000Z');
@@ -239,6 +257,17 @@ describe("D1TenantDataRepository", () => {
     database.close();
   });
 
+  it("deletes organizations and tenant settings so the tenant row can be removed", async () => {
+    const { database, db } = migrated();
+    await expect(new D1TenantDataRepository(db as never).deleteTenantData("tenant-a")).resolves.toBeUndefined();
+    expect(database.prepare("SELECT id FROM tenants").all()).toEqual([{ id: "tenant-b" }]);
+    for (const table of ["organizations", "organization_memberships", "organization_view_grants", "tenant_settings"]) {
+      const countQuery = tenantRowCountQueries[table];
+      expect(database.prepare(countQuery.sql).get(...countQuery.values("tenant-a"))).toEqual({ count: 0 });
+    }
+    database.close();
+  });
+
   it("keeps every tenant row when one deletion statement fails, because the deletion runs as one batch", async () => {
     const { database, db } = migrated();
     database.exec("CREATE TRIGGER fail_user_delete BEFORE DELETE ON users BEGIN SELECT RAISE(ABORT, 'forced failure'); END;");
@@ -272,6 +301,37 @@ describe("D1TenantDataRepository", () => {
     await repository.deleteTenantData("tenant-a");
     expect(database.prepare("SELECT rowid FROM consultation_messages_fts WHERE consultation_messages_fts MATCH 'zeppelinsecret'").all()).toHaveLength(0);
     expect(database.prepare("SELECT rowid FROM consultation_messages_fts WHERE consultation_messages_fts MATCH 'kangarooledger'").all()).toHaveLength(1);
+    database.close();
+  });
+
+  it("exports the organizations, their memberships and view grants, and the tenant settings of the tenant", async () => {
+    const { database, db } = migrated();
+    const data = await new D1TenantDataRepository(db as never).exportTenantData("tenant-a", "2026-04-01T00:00:00.000Z");
+    expect(data.tables.organizations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: "org-dept-a", tenant_id: "tenant-a", kind: "department" }),
+        expect.objectContaining({ id: "org-client-a", tenant_id: "tenant-a", kind: "client", client_id: "client-a" }),
+      ]),
+    );
+    expect(data.tables.organization_memberships).toEqual([expect.objectContaining({ user_id: "user-a", organization_id: "org-client-a" })]);
+    expect(data.tables.organization_view_grants).toEqual([expect.objectContaining({ user_id: "user-a", organization_id: "org-dept-a" })]);
+    expect(data.tables.tenant_settings).toEqual([expect.objectContaining({ tenant_id: "tenant-a", notification_email: "a@example.test" })]);
+    database.close();
+  });
+
+  it("deletes the organizations, tenant settings and upload records of a deleted tenant that has client-linked organizations", async () => {
+    const { database, db } = migrated();
+    database.exec(
+      "INSERT INTO upload_records(id,tenant_id,actor_user_id,kind,row_count,imported_count,created_at) VALUES ('upload-a','tenant-a','user-a','users',1,1,'2026-01-01T00:00:00.000Z')",
+    );
+    await expect(new D1TenantDataRepository(db as never).deleteTenantData("tenant-a")).resolves.toBeUndefined();
+    expect(database.prepare("SELECT id FROM tenants").all()).toEqual([{ id: "tenant-b" }]);
+    for (const table of ["organizations", "organization_memberships", "organization_view_grants", "tenant_settings"]) {
+      const countQuery = tenantRowCountQueries[table];
+      expect(database.prepare(countQuery.sql).get(...countQuery.values("tenant-a"))).toEqual({ count: 0 });
+      expect((database.prepare(countQuery.sql).get(...countQuery.values("tenant-b")) as { count: number }).count).toBeGreaterThan(0);
+    }
+    expect(database.prepare("SELECT COUNT(*) AS count FROM upload_records WHERE tenant_id=?").get("tenant-a")).toEqual({ count: 0 });
     database.close();
   });
 });
