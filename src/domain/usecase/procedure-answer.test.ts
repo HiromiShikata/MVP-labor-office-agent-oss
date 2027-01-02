@@ -60,4 +60,49 @@ describe("procedureAnswer completeness", () => {
     expect(vi.mocked(p.mocks.answer)).toHaveBeenCalledWith("p1", expect.anything(), expect.anything(), "collecting_info");
     expect(vi.mocked(p.mocks.updateStatus)).not.toHaveBeenCalled();
   });
+
+  it("keeps asking for a birth date when the answered date is after the hire date", async () => {
+    const p = ports({
+      find: vi.fn().mockResolvedValue({
+        id: "p1",
+        clientId: "Test Client",
+        employeeId: null,
+        kind: "social_insurance_acquisition",
+        status: "collecting_info",
+        eventDate: "1990-01-01",
+        createdAt: "now",
+      }),
+      findDraft: vi.fn().mockResolvedValue({
+        id: "d1",
+        procedureCaseId: "p1",
+        schemaVersion: "shaho-acquisition-v1",
+        payloadJson: JSON.stringify({ displayName: "Test Employee", hiredOn: "1990-01-01" }),
+        validationJson: "{}",
+        status: "collecting_info",
+      }),
+    });
+
+    await procedureAnswer(
+      {
+        procedureId: "p1",
+        answers: {
+          birthDate: "2000-01-01",
+          gender: "男性",
+          monthlyPayYen: "198000",
+          employmentType: "正社員",
+          address: "Test Address",
+          pensionOrPersonalNumber: "1234567890",
+          hasDependents: "なし",
+          applicableInsurance: "Test Insurance",
+        },
+      },
+      p,
+    );
+
+    expect(vi.mocked(p.mocks.answer)).toHaveBeenCalledWith("p1", expect.anything(), expect.anything(), "collecting_info");
+    const savedValues = vi.mocked(p.mocks.answer).mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(savedValues.birthDate).toBeUndefined();
+    expect(savedValues.ageYears).toBeUndefined();
+    expect(vi.mocked(p.mocks.updateStatus)).not.toHaveBeenCalled();
+  });
 });
