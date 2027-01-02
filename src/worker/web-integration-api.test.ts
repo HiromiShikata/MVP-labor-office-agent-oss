@@ -155,11 +155,19 @@ describe("real Worker web contracts", () => {
   });
 
   it("lists reference grant courses with the clients pagination shape", async () => {
-    const response = await request("/api/grant-courses?q=career&limit=1&offset=0", {
+    const response = await request("/api/grant-courses?q=%E3%82%AD%E3%83%A3%E3%83%AA%E3%82%A2&limit=1&offset=0", {
       grant_courses: [{ id: "course-1", name: "キャリアアップ助成金", source_url: "https://example.test/course" }],
     });
     expect(response.status).toBe(200);
     await expect(response.json()).resolves.toEqual({ grantCourses: [expect.objectContaining({ id: "course-1", name: "キャリアアップ助成金" })], total: 1 });
+  });
+
+  it("returns no grant courses when the search term matches none", async () => {
+    const response = await request("/api/grant-courses?q=%E5%AD%98%E5%9C%A8%E3%81%97%E3%81%AA%E3%81%84&limit=10&offset=0", {
+      grant_courses: [{ id: "course-1", name: "キャリアアップ助成金", source_url: "https://example.test/course" }],
+    });
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ grantCourses: [], total: 0 });
   });
 
   it("returns the consultation question and answer draft evidence in detail", async () => {

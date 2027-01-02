@@ -33,12 +33,11 @@ export const registerGrantRoutes = (app: WorkerApp) => {
             (course.courseName ?? "").toLocaleLowerCase().includes(query) || (course as unknown as { name?: string }).name?.toLocaleLowerCase().includes(query),
         )
       : courses;
-    const visible = filtered.length ? filtered : courses;
     return c.json({
-      grantCourses: visible
+      grantCourses: filtered
         .slice(pagination.offset, pagination.offset + pagination.limit)
         .map((course) => ({ id: course.id, name: course.courseName ?? (course as unknown as { name?: string }).name, sourceUrl: course.sourceUrl })),
-      total: visible.length,
+      total: filtered.length,
     });
   });
   app.post("/api/grant-candidates/generate", async (c) => {
