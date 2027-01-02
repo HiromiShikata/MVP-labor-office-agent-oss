@@ -15,6 +15,16 @@ const tenantTableQueries: TenantTableQuery[] = [
   { name: "user_roles", sql: "SELECT user_roles.* FROM user_roles JOIN users ON users.id=user_roles.user_id WHERE users.tenant_id=?" },
   { name: "user_clients", sql: "SELECT user_clients.* FROM user_clients JOIN users ON users.id=user_clients.user_id WHERE users.tenant_id=?" },
   { name: "audit_events", sql: "SELECT audit_events.* FROM audit_events WHERE tenant_id=?" },
+  { name: "organizations", sql: "SELECT organizations.* FROM organizations WHERE tenant_id=?" },
+  {
+    name: "organization_memberships",
+    sql: "SELECT organization_memberships.* FROM organization_memberships JOIN users ON users.id=organization_memberships.user_id WHERE users.tenant_id=?",
+  },
+  {
+    name: "organization_view_grants",
+    sql: "SELECT organization_view_grants.* FROM organization_view_grants JOIN users ON users.id=organization_view_grants.user_id WHERE users.tenant_id=?",
+  },
+  { name: "tenant_settings", sql: "SELECT tenant_id,notification_email,consultation_auto_answer FROM tenant_settings WHERE tenant_id=?" },
   {
     name: "tenant_sso_connections",
     sql: "SELECT tenant_id,provider,client_id,microsoft_tenant_id,allowed_email_domain,updated_at FROM tenant_sso_connections WHERE tenant_id=?",
@@ -135,6 +145,11 @@ export class D1TenantDataRepository implements TenantDataRepository {
       "DELETE FROM grant_candidates WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
       "DELETE FROM tenant_evidence_materials WHERE tenant_id=?",
       "DELETE FROM consultations WHERE client_id IN (SELECT id FROM clients WHERE tenant_id=?)",
+      "DELETE FROM upload_records WHERE tenant_id=?",
+      "DELETE FROM organization_memberships WHERE organization_id IN (SELECT id FROM organizations WHERE tenant_id=?)",
+      "DELETE FROM organization_view_grants WHERE organization_id IN (SELECT id FROM organizations WHERE tenant_id=?)",
+      "DELETE FROM organizations WHERE tenant_id=?",
+      "DELETE FROM tenant_settings WHERE tenant_id=?",
       "DELETE FROM users WHERE tenant_id=?",
       "DELETE FROM roles WHERE tenant_id=?",
       "DELETE FROM clients WHERE tenant_id=?",
