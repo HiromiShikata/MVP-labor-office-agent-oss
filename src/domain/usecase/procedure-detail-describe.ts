@@ -26,7 +26,9 @@ export async function procedureDetailDescribe(
   const basis = findProcedureFilingBasis(input.procedure.kind);
   const found = basis ? await ports.evidence.findEvidenceByArticles(basis.articles) : [];
   const ageYears = typeof payload.ageYears === "number" ? payload.ageYears : null;
-  const hiredOn = typeof payload.hiredOn === "string" ? payload.hiredOn : input.procedure.eventDate;
+  const isLoss = input.procedure.kind === "social_insurance_loss";
+  const hiredOn = typeof payload.hiredOn === "string" ? payload.hiredOn : isLoss ? (input.procedure.employeeHiredOn ?? null) : input.procedure.eventDate;
+  const leaveDate = isLoss ? (typeof payload.leaveDate === "string" ? payload.leaveDate : input.procedure.eventDate) : null;
   const displayName = input.procedure.employeeName ?? (typeof payload.displayName === "string" ? payload.displayName : null);
   const filing =
     input.procedure.kind === "social_insurance_acquisition" && typeof payload.monthlyPayYen === "number" && ageYears !== null
@@ -40,7 +42,7 @@ export async function procedureDetailDescribe(
   const questions = (await ports.repository.listQuestions?.(input.procedure.id)) ?? [];
   return {
     clientName: input.procedure.clientName ?? null,
-    employee: displayName ? { displayName, ageYears, hiredOn } : null,
+    employee: displayName ? { displayName, ageYears, hiredOn, leaveDate } : null,
     filing,
     deadlineRule: basis?.deadlineRule ?? null,
     basis: (basis?.articles ?? []).flatMap((article) =>

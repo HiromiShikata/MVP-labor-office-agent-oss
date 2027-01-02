@@ -23,7 +23,7 @@ export const Drafted: StoryObj<typeof meta> = {
       deadlineOn: "2028-03-19",
       detail: {
         clientName: "架空商事株式会社",
-        employee: { displayName: "架空 花子", ageYears: 39, hiredOn: "2028-03-14" },
+        employee: { displayName: "架空 花子", ageYears: 39, hiredOn: "2028-03-14", leaveDate: null },
         filing,
         deadlineRule: "事実発生から5日以内",
         basis: [

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { articleExcerpt } from "../../../../../domain/law/article-excerpt";
 import { Badge } from "../../../../components/ui/badge";
 import { Breadcrumb } from "../../../../components/ui/breadcrumb";
@@ -20,6 +21,12 @@ const statusLabels: Record<string, { label: string; icon: IconName; className: s
 const headingClassName = "mb-4 text-base font-semibold leading-6";
 const detailCardClassName = ringCardClassName.replace("ring-slate-900/10", "ring-[#e0e4e8]");
 
+const draftFieldLabels: Record<string, { label: string; isDate: boolean }> = {
+  displayName: { label: "氏名", isDate: false },
+  applicableInsurance: { label: "加入保険", isDate: false },
+  lossDate: { label: "資格喪失日", isDate: true },
+};
+
 const formatYen = (value: number) => `${value.toLocaleString("ja-JP")}円`;
 const formatRate = (rate: number) => `${Number((rate * 100).toFixed(2))}%`;
 const formatJapaneseDate = (date: string) => {
@@ -27,11 +34,45 @@ const formatJapaneseDate = (date: string) => {
   return year && month && day ? `${year}年${month}月${day}日` : date;
 };
 
-export function ProcedureDetailView({ model, onApprove }: { model: ProcedureDetailModel; onApprove: () => void }) {
+function LeaveDateForm({ initialLeaveDate, onSave }: { initialLeaveDate: string; onSave: (leaveDate: string) => void }) {
+  const [leaveDate, setLeaveDate] = useState(initialLeaveDate);
+  return (
+    <form
+      className="flex flex-col gap-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave(leaveDate);
+      }}
+    >
+      <label className="flex flex-col gap-1">
+        退社日
+        <input
+          className="w-40 rounded border border-slate-300 px-2 py-1"
+          type="date"
+          value={leaveDate}
+          onChange={(event) => setLeaveDate(event.target.value)}
+        />
+      </label>
+      <Button className="self-start border border-slate-200 !px-2.5 !py-[5px] text-sm font-semibold leading-5" type="submit">
+        保存
+      </Button>
+    </form>
+  );
+}
+
+export function ProcedureDetailView({
+  model,
+  onApprove,
+  onSaveLeaveDate,
+}: {
+  model: ProcedureDetailModel;
+  onApprove: () => void;
+  onSaveLeaveDate?: (leaveDate: string) => void;
+}) {
   const { procedure, detail, draft, deadlineOn } = model;
   const status = statusLabels[procedure.status];
   const filing = detail.filing;
-  const draftEntries = filing ? [] : Object.entries(draft.fields);
+  const draftEntries = (filing ? [] : Object.entries(draft.fields)).filter(([key]) => key !== "leaveDate");
   return (
     <div className="pt-px">
       <Breadcrumb parent={{ label: "手続き", href: "/admin/procedures" }} current={procedureKindShortLabel(procedure.kind)} />
@@ -62,6 +103,7 @@ export function ProcedureDetailView({ model, onApprove }: { model: ProcedureDeta
                 {detail.employee.ageYears === null ? "" : `　${detail.employee.ageYears}歳`}
               </p>
               {detail.employee.hiredOn ? <p>入社日　{formatJapaneseDate(detail.employee.hiredOn)}</p> : null}
+              {detail.employee.leaveDate ? <p>退社日　{formatJapaneseDate(detail.employee.leaveDate)}</p> : null}
             </div>
           ) : (
             <p>対象従業員はありません</p>
@@ -72,11 +114,17 @@ export function ProcedureDetailView({ model, onApprove }: { model: ProcedureDeta
           {filing || draftEntries.length || draft.missingRequiredFields.length ? (
             <div className="flex flex-col gap-4">
               {filing ? <FilingLines filing={filing} /> : null}
-              {draftEntries.map(([key, value]) => (
-                <p key={key}>
-                  {key}　{value}
-                </p>
-              ))}
+              {procedure.kind === "social_insurance_loss" && procedure.status === "drafted" && onSaveLeaveDate ? (
+                <LeaveDateForm initialLeaveDate={draft.fields.leaveDate ?? ""} onSave={onSaveLeaveDate} />
+              ) : null}
+              {draftEntries.map(([key, value]) => {
+                const field = draftFieldLabels[key];
+                return (
+                  <p key={key}>
+                    {field ? field.label : key}　{field?.isDate ? formatJapaneseDate(value) : value}
+                  </p>
+                );
+              })}
               {draft.missingRequiredFields.map((field) => (
                 <p className="text-amber-800" key={field}>
                   不足：<span>{field}</span>

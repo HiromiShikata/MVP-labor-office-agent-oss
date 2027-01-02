@@ -1,5 +1,6 @@
 import { calculateSocialInsuranceAcquisitionDeadline } from "../procedure/acquisition-deadline";
 import { ageAtDate } from "../procedure/age-at-date";
+import { isCalendarDate } from "../procedure/is-calendar-date";
 import { isProcedureInformationAnswer, listProcedureInformation } from "../procedure/procedure-information";
 import type { ProcedureRepository } from "./adapter-interface/repository/procedure-repository";
 import { procedureValuesFind } from "./procedure-information-find";
@@ -35,13 +36,18 @@ export async function procedureAnswer(
     });
   }
   await ports.repository.answer(input.procedureId, values, input.answers, complete ? "drafted" : "collecting_info");
-  if (!complete) return { outcome: "answered", procedure };
-  if (procedure.kind === "social_insurance_acquisition" && procedure.eventDate && !(await ports.repository.findDeadline(input.procedureId)))
+  if (
+    procedure.kind === "social_insurance_acquisition" &&
+    typeof values.hiredOn === "string" &&
+    isCalendarDate(values.hiredOn) &&
+    !(await ports.repository.findDeadline(input.procedureId))
+  )
     await ports.repository.createDeadline({
       id: ports.createId(),
       procedureCaseId: input.procedureId,
-      dueOn: calculateSocialInsuranceAcquisitionDeadline(procedure.eventDate),
+      dueOn: calculateSocialInsuranceAcquisitionDeadline(values.hiredOn),
     });
+  if (!complete) return { outcome: "answered", procedure };
   await ports.repository.updateStatus(input.procedureId, "drafted");
   return { outcome: "answered", procedure: { ...procedure, status: "drafted" } };
 }

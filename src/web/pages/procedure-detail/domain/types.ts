@@ -13,7 +13,7 @@ export type ProcedureFilingRecord = {
 export type ProcedureBasisRecord = { title: string; locator: string | null; body: string; sourceUrl: string };
 export type ProcedureDetail = {
   clientName: string | null;
-  employee: { displayName: string; ageYears: number | null; hiredOn: string | null } | null;
+  employee: { displayName: string; ageYears: number | null; hiredOn: string | null; leaveDate: string | null } | null;
   filing: ProcedureFilingRecord | null;
   deadlineRule: string | null;
   basis: ProcedureBasisRecord[];

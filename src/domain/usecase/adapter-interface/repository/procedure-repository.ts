@@ -37,6 +37,7 @@ export type DraftEdit = {
   employeeId: string | null;
   payload: string;
   deadlineOn: string;
+  leftOnUpdate: string | null;
   employee: DraftEmployeeFields;
   editedBy: string;
   editedAt: string;
@@ -46,6 +47,7 @@ export type EmployeeRecord = {
   clientId: string;
   displayName: string;
   hiredOn: string | null;
+  leftOn: string | null;
   employmentType: string | null;
   monthlyPayYen: number | null;
   socialInsurance: number;
@@ -62,13 +64,20 @@ export type ProcedureRepository = {
   createProcedure(procedure: ProcedureRecord): Promise<void>;
   createEmployeeEvent(event: { id: string; clientId: string; employeeId: string; kind: string; payload: string; createdAt: string }): Promise<void>;
   createDeadline(record: { id: string; procedureCaseId: string; dueOn: string }): Promise<void>;
-  createDraft(record: { id: string; procedureCaseId: string; payload: string; status?: string }): Promise<void>;
+  createDraft(record: {
+    id: string;
+    procedureCaseId: string;
+    payload: string;
+    status?: string;
+    schemaVersion?: string;
+    validationJson?: string;
+  }): Promise<void>;
   list(clientId: string, status: string | null, kind?: string | null, dueWithin?: string | null): Promise<ProcedureRecord[]>;
   find(id: string): Promise<ProcedureRecord | null>;
   findDeadline(id: string): Promise<DeadlineRecord | null>;
   findDraft(id: string): Promise<DraftRecord | null>;
   findStatus(id: string): Promise<{ status: string; clientId: string } | null>;
-  approve(id: string, timestamp: string): Promise<void>;
+  approve(id: string, timestamp: string, approvedBy: string): Promise<void>;
   createQuestion?(record: ProcedureQuestionRecord): Promise<void>;
   listQuestions?(procedureCaseId: string): Promise<ProcedureQuestionRecord[]>;
   answer(id: string, values: Record<string, unknown>, questionAnswers: Record<string, string>, status: string): Promise<void>;

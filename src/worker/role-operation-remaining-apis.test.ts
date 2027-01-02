@@ -141,13 +141,14 @@ describe("procedure draft edit racing an approval at the repository", () => {
   it("refuses an edit that arrives after the approval and keeps the approved draft", async () => {
     const { database, db } = deserializeFixture(matrixFixtureImage);
     const repository = new D1ProcedureRepository(db as unknown as D1Database);
-    await repository.approve("procedure-tenant-a", "2026-12-28T00:00:00.000Z");
+    await repository.approve("procedure-tenant-a", "2026-12-28T00:00:00.000Z", "office");
     const approved = database.prepare("SELECT * FROM application_drafts WHERE procedure_case_id = ?").get("procedure-tenant-a");
     const result = await repository.editDraft({
       procedureCaseId: "procedure-tenant-a",
       employeeId: "employee-tenant-a",
       payload: "{}",
       deadlineOn: "2027-02-01",
+      leftOnUpdate: null,
       employee: { displayName: "変更", hiredOn: "2026-12-01", employmentType: "正社員", monthlyPayYen: 1, socialInsurance: 1, employmentInsurance: 1 },
       editedBy: "owner-a",
       editedAt: "2026-12-28T01:00:00.000Z",
@@ -165,6 +166,7 @@ describe("procedure draft edit racing an approval at the repository", () => {
       employeeId: "employee-tenant-a",
       payload: JSON.stringify({ displayName: "変更" }),
       deadlineOn: "2027-02-01",
+      leftOnUpdate: null,
       employee: { displayName: "変更", hiredOn: "2026-12-01", employmentType: "正社員", monthlyPayYen: 300000, socialInsurance: 1, employmentInsurance: 0 },
       editedBy: "owner-a",
       editedAt: "2026-12-28T01:00:00.000Z",

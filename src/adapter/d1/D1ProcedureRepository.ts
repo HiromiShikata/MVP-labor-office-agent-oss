@@ -4,13 +4,14 @@ export class D1ProcedureRepository implements ProcedureRepository {
   async createEmployee(employee: Parameters<ProcedureRepository["createEmployee"]>[0]) {
     await this.db
       .prepare(
-        "INSERT INTO employees(id,client_id,display_name,hired_on,employment_type,monthly_pay_yen,social_insurance,employment_insurance) VALUES(?,?,?,?,?,?,?,?)",
+        "INSERT INTO employees(id,client_id,display_name,hired_on,left_on,employment_type,monthly_pay_yen,social_insurance,employment_insurance) VALUES(?,?,?,?,?,?,?,?,?)",
       )
       .bind(
         employee.id,
         employee.clientId,
         employee.displayName,
         employee.hiredOn,
+        employee.leftOn,
         employee.employmentType,
         employee.monthlyPayYen,
         employee.socialInsurance,
@@ -49,10 +50,13 @@ export class D1ProcedureRepository implements ProcedureRepository {
           )
           .bind(draft.id, procedureCaseId, draft.payload, JSON.stringify({ errors: [] }), procedureCaseId, employee.clientId, employee.id),
         this.db
+          .prepare("UPDATE deadlines SET due_on=? WHERE procedure_case_id=? AND EXISTS(SELECT 1 FROM application_drafts WHERE id=?)")
+          .bind(draft.deadlineOn, procedureCaseId, draft.id),
+        this.db
           .prepare(
-            "INSERT INTO deadlines(id,procedure_case_id,due_on,basis_evidence_id,status) SELECT ?,?,?,NULL,'open' WHERE EXISTS(SELECT 1 FROM application_drafts WHERE id=?)",
+            "INSERT INTO deadlines(id,procedure_case_id,due_on,basis_evidence_id,status) SELECT ?,?,?,NULL,'open' WHERE EXISTS(SELECT 1 FROM application_drafts WHERE id=?) AND NOT EXISTS(SELECT 1 FROM deadlines WHERE procedure_case_id=?)",
           )
-          .bind(draft.deadlineId, procedureCaseId, draft.deadlineOn, draft.id),
+          .bind(draft.deadlineId, procedureCaseId, draft.deadlineOn, draft.id, procedureCaseId),
         this.db
           .prepare("UPDATE procedure_cases SET status='drafted',event_date=? WHERE id=? AND EXISTS(SELECT 1 FROM application_drafts WHERE id=?)")
           .bind(employee.hiredOn, procedureCaseId, draft.id),
@@ -84,7 +88,14 @@ export class D1ProcedureRepository implements ProcedureRepository {
   async createDraft(record: Parameters<ProcedureRepository["createDraft"]>[0]) {
     await this.db
       .prepare("INSERT INTO application_drafts(id,procedure_case_id,schema_version,payload_json,validation_json,status) VALUES(?,?,?,?,?,?)")
-      .bind(record.id, record.procedureCaseId, "shaho-acquisition-v1", record.payload, JSON.stringify({ errors: [] }), record.status ?? "drafted")
+      .bind(
+        record.id,
+        record.procedureCaseId,
+        record.schemaVersion ?? "shaho-acquisition-v1",
+        record.payload,
+        record.validationJson ?? JSON.stringify({ errors: [] }),
+        record.status ?? "drafted",
+      )
       .run();
   }
   async list(clientId: string, status: string | null, kind: string | null = null, dueWithin: string | null = null) {
@@ -172,12 +183,17 @@ export class D1ProcedureRepository implements ProcedureRepository {
     await this.db.prepare("UPDATE procedure_cases SET status=? WHERE id=?").bind(status, id).run();
   }
   async findStatus(id: string) {
-    const row = await this.db.prepare("SELECT status,client_id FROM procedure_cases WHERE id=?").bind(id).first<{ status: string; client_id: string }>();
+    const row = await this.db
+      .prepare(
+        "SELECT procedures.status,procedures.client_id,procedures.kind,drafts.validation_json FROM procedure_cases AS procedures LEFT JOIN application_drafts AS drafts ON drafts.procedure_case_id=procedures.id WHERE procedures.id=?",
+      )
+      .bind(id)
+      .first<{ status: string; client_id: string; kind: string; validation_json: string | null }>();
     return row ? mapStatus(row) : null;
   }
-  async approve(id: string, timestamp: string) {
+  async approve(id: string, timestamp: string, approvedBy: string) {
     await this.db.batch([
-      this.db.prepare("UPDATE application_drafts SET status='approved',approved_by='office',approved_at=? WHERE procedure_case_id=?").bind(timestamp, id),
+      this.db.prepare("UPDATE application_drafts SET status='approved',approved_by=?,approved_at=? WHERE procedure_case_id=?").bind(approvedBy, timestamp, id),
       this.db.prepare("UPDATE procedure_cases SET status='submission_waiting' WHERE id=?").bind(id),
     ]);
   }
@@ -223,7 +239,7 @@ export class D1ProcedureRepository implements ProcedureRepository {
         .bind(edit.deadlineOn, edit.procedureCaseId, edit.procedureCaseId, edit.editedBy, edit.editedAt),
       this.db
         .prepare(
-          `UPDATE employees SET display_name=?,hired_on=?,employment_type=?,monthly_pay_yen=?,social_insurance=?,employment_insurance=? WHERE id=? AND EXISTS(${gateMarker})`,
+          `UPDATE employees SET display_name=?,hired_on=?,employment_type=?,monthly_pay_yen=?,social_insurance=?,employment_insurance=?,left_on=COALESCE(?,left_on) WHERE id=? AND EXISTS(${gateMarker})`,
         )
         .bind(
           edit.employee.displayName,
@@ -232,11 +248,15 @@ export class D1ProcedureRepository implements ProcedureRepository {
           edit.employee.monthlyPayYen,
           edit.employee.socialInsurance,
           edit.employee.employmentInsurance,
+          edit.leftOnUpdate,
           edit.employeeId,
           edit.procedureCaseId,
           edit.editedBy,
           edit.editedAt,
         ),
+      this.db
+        .prepare(`UPDATE procedure_cases SET event_date=COALESCE(json_extract(?,'$.leaveDate'),event_date) WHERE id=? AND EXISTS(${gateMarker})`)
+        .bind(edit.payload, edit.procedureCaseId, edit.procedureCaseId, edit.editedBy, edit.editedAt),
     ]);
     const draft = await this.findDraft(edit.procedureCaseId);
     return draft !== null && draft.editedBy === edit.editedBy && draft.editedAt === edit.editedAt ? draft : null;
@@ -291,4 +311,18 @@ const mapProcedure = (row: ProcedureRepositoryRecord) => ({
   ...(row.client_name ? { clientName: row.client_name } : {}),
   dueOn: row.due_on ?? null,
 });
-const mapStatus = (row: { status: string; client_id: string }) => ({ status: row.status, clientId: row.client_id });
+const mapStatus = (row: { status: string; client_id: string; kind: string; validation_json: string | null }) => ({
+  status: row.status,
+  clientId: row.client_id,
+  kind: row.kind,
+  validationErrors: parseValidationErrors(row.validation_json),
+});
+const parseValidationErrors = (validationJson: string | null) => {
+  if (validationJson === null) return [];
+  try {
+    const parsed = JSON.parse(validationJson) as { errors?: unknown };
+    return Array.isArray(parsed.errors) && parsed.errors.every((error): error is string => typeof error === "string") ? parsed.errors : [];
+  } catch {
+    return [];
+  }
+};

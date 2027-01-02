@@ -2,7 +2,9 @@ import { CURRENT_NOTICE_VERSION } from "../consent/notice-version";
 import { calculateEmployeePremium, UnsupportedPrefectureError } from "../premium/calculate-employee-premium";
 import { calculateSocialInsuranceAcquisitionDeadline } from "../procedure/acquisition-deadline";
 import { ageAtDate } from "../procedure/age-at-date";
+import { isCalendarDate } from "../procedure/is-calendar-date";
 import { listMissingRequiredFields } from "../procedure/missing-required-fields";
+import { calculateSocialInsuranceLossDate, calculateSocialInsuranceLossDeadline } from "../procedure/social-insurance-loss-deadline";
 import type { ConsentRepository } from "./adapter-interface/repository/consent-repository";
 import type { ProcedureRepository } from "./adapter-interface/repository/procedure-repository";
 export type ProcedureCreateFromEmployeeEventResult =
@@ -18,7 +20,8 @@ export type ProcedureCreateFromEmployeeEventResult =
   | { outcome: "invalid_hired_on" | "unsupported_monthly_remuneration"; missingFields: string[] }
   | { outcome: "unsupported_prefecture"; missingFields: string[]; prefecture: string }
   | { outcome: "collecting_info"; procedureCaseId: string; missingFields: string[]; questions: Array<{ fieldKey: string; label: string; text: string }> }
-  | { outcome: "consent_required" | "invalid_procedure_case" }
+  | { outcome: "missing_required_fields"; missingFields: string[] }
+  | { outcome: "consent_required" | "invalid_procedure_case" | "invalid_leave_date" }
   | { outcome: "employee_not_found" | "employee_already_left" };
 export type EmployeeEventInput = {
   clientId: string;
@@ -78,6 +81,7 @@ export async function procedureCreateFromEmployeeEvent(
     clientId: input.clientId,
     displayName: typeof employee.displayName === "string" ? employee.displayName : "",
     hiredOn: typeof employee.hiredOn === "string" ? employee.hiredOn : null,
+    leftOn: input.kind === "leave" && typeof input.leaveDate === "string" ? input.leaveDate : null,
     employmentType: typeof employee.employmentType === "string" ? employee.employmentType : null,
     monthlyPayYen: typeof employee.monthlyPayYen === "number" ? employee.monthlyPayYen : null,
     socialInsurance: typeof employee.applicableInsurance === "string" && employee.applicableInsurance.includes("健康") ? 1 : 0,
@@ -85,6 +89,19 @@ export async function procedureCreateFromEmployeeEvent(
   };
   const createEmployee = async () => ports.repository.createEmployee(employeeRecord);
   if (input.kind === "leave") {
+    let lossDate: string;
+    let leaveDeadlineOn: string;
+    try {
+      lossDate = calculateSocialInsuranceLossDate(input.leaveDate ?? "");
+      leaveDeadlineOn = calculateSocialInsuranceLossDeadline(input.leaveDate ?? "");
+    } catch {
+      return { outcome: "invalid_leave_date" };
+    }
+    const leaveMissingFields = [
+      ...(typeof employee.displayName === "string" && employee.displayName.trim() !== "" ? [] : ["displayName"]),
+      ...(typeof employee.applicableInsurance === "string" && employee.applicableInsurance.trim() !== "" ? [] : ["applicableInsurance"]),
+    ];
+    const leaveDraftId = ports.createId();
     if (registeredEmployeeId === null) await createEmployee();
     else {
       const registered = await ports.repository.findEmployee(registeredEmployeeId);
@@ -109,7 +126,20 @@ export async function procedureCreateFromEmployeeEvent(
       payload: JSON.stringify(procedureEmployee),
       createdAt: timestamp,
     });
-    return { outcome: "created", procedureCaseId, missingFields: [] };
+    await ports.repository.createDeadline({ id: ports.createId(), procedureCaseId, dueOn: leaveDeadlineOn });
+    await ports.repository.createDraft({
+      id: leaveDraftId,
+      procedureCaseId,
+      payload: JSON.stringify({
+        displayName: typeof employee.displayName === "string" ? employee.displayName : null,
+        applicableInsurance: typeof employee.applicableInsurance === "string" ? employee.applicableInsurance : null,
+        leaveDate: input.leaveDate,
+        lossDate,
+      }),
+      schemaVersion: "shaho-loss-v1",
+      validationJson: JSON.stringify({ errors: leaveMissingFields }),
+    });
+    return { outcome: "created", procedureCaseId, deadlineOn: leaveDeadlineOn, draftId: leaveDraftId, missingFields: leaveMissingFields };
   }
   const missingFields = listMissingRequiredFields({
     name: typeof employee.displayName === "string" ? employee.displayName : null,
@@ -121,6 +151,7 @@ export async function procedureCreateFromEmployeeEvent(
     prefecture: typeof procedureEmployee.prefecture === "string" ? procedureEmployee.prefecture : null,
     ageYears: typeof procedureEmployee.ageYears === "number" ? procedureEmployee.ageYears : null,
   });
+  const hiredOnDeadlineOn = hiredOn !== null && isCalendarDate(hiredOn) ? calculateSocialInsuranceAcquisitionDeadline(hiredOn) : null;
   const questionFields = isPortalRegistration
     ? [
         ...missingFields.filter(
@@ -133,6 +164,8 @@ export async function procedureCreateFromEmployeeEvent(
   if (questionFields.length) {
     if (existing) {
       if (!(await ports.repository.resumeEmployeeEvent({ procedureCaseId, employee: employeeRecord }))) return { outcome: "invalid_procedure_case" };
+      if (hiredOnDeadlineOn !== null && !(await ports.repository.findDeadline(procedureCaseId)))
+        await ports.repository.createDeadline({ id: ports.createId(), procedureCaseId, dueOn: hiredOnDeadlineOn });
     } else {
       await createEmployee();
       await ports.repository.createEmployeeEvent({
@@ -152,6 +185,7 @@ export async function procedureCreateFromEmployeeEvent(
         eventDate: employeeRecord.hiredOn,
         createdAt: timestamp,
       });
+      if (hiredOnDeadlineOn !== null) await ports.repository.createDeadline({ id: ports.createId(), procedureCaseId, dueOn: hiredOnDeadlineOn });
     }
     const labels: Record<string, string> = {
       name: "氏名",

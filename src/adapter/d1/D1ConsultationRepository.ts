@@ -159,9 +159,9 @@ export class D1ConsultationRepository implements ConsultationRepository, UsageBu
   async findEvidenceByIds(ids: string[]) {
     return this.findByIds(ids);
   }
-  async approve(id: string, timestamp: string) {
+  async approve(id: string, timestamp: string, approvedBy: string) {
     await this.db.batch([
-      this.db.prepare("UPDATE answers SET approved_by='office' WHERE consultation_id=?").bind(id),
+      this.db.prepare("UPDATE answers SET approved_by=? WHERE consultation_id=?").bind(approvedBy, id),
       this.db.prepare("UPDATE consultations SET status='replied',updated_at=? WHERE id=?").bind(timestamp, id),
     ]);
   }

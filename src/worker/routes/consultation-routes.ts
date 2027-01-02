@@ -212,6 +212,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     const citations = result.citations;
     const clientName = (await clientRepository(c.env).find(consultation.clientId))?.name;
     const approved = consultation.status === "replied" || (result.answer?.approvedBy !== null && result.answer?.approvedBy !== undefined);
+    const isClientRequester = c.get("clientCompanyScope")?.kind === "client" || authenticatedPrincipal?.role === "client";
     return c.json({
       consultation: {
         id: consultation.id,
@@ -238,7 +239,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
               : approved
                 ? { answer: result.answer ? { body: result.answer.body, citations } : undefined }
                 : {}),
-        approvedBy: result.answer?.approvedBy ?? null,
+        ...(isClientRequester ? {} : { approvedBy: result.answer?.approvedBy ?? null }),
         ...(result.answer?.disposition === "auto_answered" ? { label: "AI による回答" } : {}),
       },
     });
@@ -269,7 +270,7 @@ export const registerConsultationRoutes = (app: WorkerApp) => {
     if (!consultation) return jsonError("not found", 404);
     if (consultation.clientId !== scope) return jsonError("forbidden", 403);
     const result = await consultationApprove(
-      { consultationId: c.req.param("id"), clientId: scope, timestamp: now() },
+      { consultationId: c.req.param("id"), clientId: scope, timestamp: now(), approvedBy: c.get("user")?.id ?? "office" },
       { repository: consultationRepository(c.env) },
     );
     if (result.outcome === "not_found") return jsonError("not found", 404);
