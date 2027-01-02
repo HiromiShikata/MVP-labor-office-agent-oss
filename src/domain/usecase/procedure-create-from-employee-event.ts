@@ -188,7 +188,10 @@ export async function procedureCreateFromEmployeeEvent(
       ageYears: "年齢",
     };
     const questions = questionFields.map((fieldKey) => ({ fieldKey, label: labels[fieldKey], text: `${labels[fieldKey]}を入力してください。` }));
-    for (const question of questions)
+    const alreadyAskedFieldKeys = new Set(
+      existing ? ((await ports.repository.listQuestions?.(procedureCaseId)) ?? []).map((question) => question.fieldKey) : [],
+    );
+    for (const question of questions.filter((item) => !alreadyAskedFieldKeys.has(item.fieldKey)))
       await ports.repository.createQuestion?.({
         id: ports.createId(),
         procedureCaseId,

@@ -148,5 +148,39 @@ describe("procedureCreateFromEmployeeEvent", () => {
       );
       expect(vi.mocked(repository.createDeadline)).not.toHaveBeenCalled();
     });
+
+    it("does not record a question twice for a field the case already asks about", async () => {
+      const existingCase = {
+        id: "procedure-1",
+        clientId: "client-1",
+        employeeId: "employee-1",
+        kind: "social_insurance_acquisition",
+        status: "collecting_info",
+        eventDate: "2027-01-13",
+        createdAt: "earlier",
+      };
+      const repository = fakeRepository({
+        find: vi.fn().mockResolvedValue(existingCase),
+        findDeadline: vi.fn().mockResolvedValue({ id: "deadline-1", procedureCaseId: "procedure-1", dueOn: "2027-01-18" }),
+        listQuestions: vi.fn().mockResolvedValue([
+          {
+            id: "question-1",
+            procedureCaseId: "procedure-1",
+            fieldKey: "applicableInsurance",
+            question: "加入保険を入力してください。",
+            answer: null,
+            createdAt: "earlier",
+          },
+        ]),
+      });
+      const result = await procedureCreateFromEmployeeEvent(
+        { clientId: "client-1", kind: "join", procedureCaseId: "procedure-1", employee: incompleteJoin },
+        ports(repository),
+      );
+      expect(result.outcome).toBe("collecting_info");
+      const askedFieldKeys = vi.mocked(repository.createQuestion).mock.calls.map(([record]) => (record as { fieldKey: string }).fieldKey);
+      expect(askedFieldKeys).not.toContain("applicableInsurance");
+      expect(new Set(askedFieldKeys).size).toBe(askedFieldKeys.length);
+    });
   });
 });
